@@ -543,7 +543,7 @@ sealed class GameOptions
     /// </summary>
     public double? ShotAfter;
     /// <summary>
-    /// <c>--screenshot-out &lt;png&gt;</c>: where <see cref="ShotAfter"/> saves (default <control-dir>/shot.png, else ./meitou-shot.png).
+    /// <c>--screenshot-out &lt;png&gt;</c>: where <see cref="ShotAfter"/> saves (default &lt;control-dir&gt;/shot.png, else ./meitou-shot.png).
     /// </summary>
     public string? ShotOut;
     /// <summary>

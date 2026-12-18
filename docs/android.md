@@ -1,0 +1,88 @@
+# Android
+
+`src/Meitou.Android` builds the game for android-arm64 (target: Pixel 9, Mali-G715, Vulkan 1.4). It is a prototype: one full-screen
+`SurfaceView`, the game's own Vulkan device drawing into it, and the platform checks below. The world, the interface and touch input do not run
+on the phone yet.
+
+## Building
+
+Needs the `android` workload (`dotnet workload install android`), an Android SDK with the platform the workload asks for (API 37 with SDK pack
+37.2.65) and a JDK 21. The project is not in `MeitouClient.slnx`, so the solution builds without the workload.
+
+```
+dotnet publish src/Meitou.Android -c Release -p:AndroidSdkDirectory=<sdk>
+adb install src/Meitou.Android/bin/Release/net11.0-android/android-arm64/publish/io.github.meitouclient-Signed.apk
+```
+
+The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the manifest requires Vulkan 1.3.
+
+## How it is put together
+
+- **Sources.** The project compiles `src/Meitou.Game`'s sources itself (not a reference: Meitou.Game is a `net11.0` executable with ASP.NET
+  Core), less the Metal backend and the ASP.NET Core part of `Administration/`; `Administration/AdminSite.cs` here keeps the headless loop
+  compiling and never starts a dashboard. Core, Data, Simulation and Lua are referenced unchanged. Packages and embedded assets come from
+  `Meitou.Game.Shared.props`, which both projects import.
+- **Runtime.** **Verified** (build, .NET SDK 11.0.101): `net11.0-android` runs on CoreCLR, not Mono: the APK carries `libcoreclr.so` and
+  `libclrjit.so`, and the SDK refuses `RunAOTCompilation` (XA1044). The project turns trimming and ReadyToRun off so that reflection (code
+  mods, MoonSharp) and Harmony see the same JIT-compiled code as on the desktop.
+- **Window.** `AndroidWindow` takes the `ANativeWindow` of the view's `Surface` (libandroid) and makes the Vulkan surface with
+  VK_KHR_android_surface; `AndroidDisplay` passes it to `VulkanDevice` through `VulkanDeviceOptions.CreateSurface`, then uses the desktop's
+  `GpuContext` and `VulkanPresenter` on a thread of its own. The device and surface are gone before `surfaceDestroyed` returns.
+- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4`, parsed by the desktop's `GameOptions` and
+  `WorldOptions`.
+
+## Checks on the phone
+
+`PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to
+`Android/data/io.github.meitouclient/files/checks.txt`. The screen is dark grey until the device is checked, then green when every check
+passed, amber otherwise. Checked: a Harmony postfix applies; the native libraries `vulkan`, `shaderc_shared`, `openal`, `freetype`, `e_sqlite3`
+load; the launch preset parses with low-end on; the GPU, driver and Vulkan version; BC, ASTC LDR and ETC2 support; `VulkanDevice.DescribeFeatures`.
+
+## What breaks
+
+Each **Verified** by the Android build and the code named.
+
+- **Native libraries.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
+  `android-*` runtimes, so the APK has no shaderc and no OpenAL. SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) are in it.
+- **Shaders.** `GlslProgramCompiler` compiles GLSL built at run time (variants, string-assembled programs such as `GiResolveShaders`) with
+  shaderc; its disk cache (`ShaderCache`, `.spvpair` keyed by the GLSL) only skips programs already compiled. Without shaderc on the phone
+  any program not in the cache fails.
+- **BC textures.** `VulkanDevice` enables `textureCompressionBC` only where offered, but `WorldTextureCache.CanUploadCompressed` (and the
+  other stored-block uploads: terrain, UI, sky, impostors, post) pass BC1-BC5/BC7 through without asking the device. **Observed** (gpuinfo.org, Pixel 9a report 54329, same GPU): the
+  Mali-G715 offers no BC, and ASTC LDR and ETC2.
+- **Command line.** Thirteen places read `Environment.GetCommandLineArgs()` (e.g. `GameLoop.CreateSettingsPanel` for `--low-end`), which
+  holds no game arguments in an Android app.
+- **Desktop-only code** compiles but must not run: the GLFW window (`VulkanDisplay.OpenWindow`), the console's stdin control channel
+  (`GameConsole`), the bots' POSIX signals (`BotMode`), the Wayland path (`WaylandDesktop`). These are the analyser warnings the project
+  silences (CA1416, IL3000, CA2255).
+
+## Plan
+
+### Native libraries
+
+1. Build shaderc (`libshaderc_shared.so`) and OpenAL Soft (AAudio/OpenSL backends) for android-arm64 with the NDK in CI, with 16 KB page
+   alignment (`-Wl,-z,max-page-size=16384`), and add them to the APK as `AndroidNativeLibrary`. Runtime compilation stays the one path, as on
+   the desktop; a cache filled on a PC is only a warm start.
+
+### BC textures to ASTC
+
+1. Gate every stored-block upload on the device (`TextureCompressionBc`), in one helper the sites share; without BC the existing RGBA8 decode
+   (`TextureLoader.FromDds`) is the fallback, so the phone draws before any conversion exists.
+2. Convert on first start into a cache in the app's files folder, keyed by the file's path, size and modification time: BC1/BC2/BC3/BC7 to
+   ASTC 4x4 (`VK_FORMAT_ASTC_4x4_*_BLOCK`), BC4/BC5 to EAC R11/RG11 (`VK_FORMAT_EAC_R11*` / `RG11*`), which hold the same one- and two-channel
+   data. Encode from the decoded RGBA with Arm's astcenc (Apache-2.0) built for android-arm64, on worker threads, with a progress screen; the
+   texture loaders read the cache in place of the `.dds` and keep their mip dropping. Mods' new or changed files are converted at the next start.
+3. Add the ASTC and EAC formats to `GlConventions` and to the size tables (`WorldTextureCache.ChainBytes`); ASTC 4x4 is 16 bytes per block,
+   as BC3.
+
+### Kenshi's files from a PC install
+
+1. The player copies the PC's Kenshi folder (with `data/` and `mods/`) to `Android/data/io.github.meitouclient/files/Kenshi` over USB; the
+   app sets `KENSHI_PATH` to it before `GameInstall.Locate` and shows where to copy when `GameInstall.IsValid` fails.
+2. Then an in-app import through Android's folder picker (`ACTION_OPEN_DOCUMENT_TREE`) that copies the same folders, for players without a PC
+   cable.
+3. `GameFiles.Resolve` already resolves case, as on Linux.
+
+### Touch
+
+The touch layer follows the project's FigCraft mockups.
