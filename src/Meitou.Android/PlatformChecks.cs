@@ -2,17 +2,19 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using HarmonyLib;
+using Meitou.Android.Patching;
 using Meitou.Game.Host;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Rendering.Gpu;
 using Meitou.Game.Rendering.Gpu.Core;
+using Meitou.Game.Rendering.Gpu.Shaders;
 using Silk.NET.Vulkan;
 
 namespace Meitou.Android;
 
 /// <summary>
 /// What the prototype finds out on the phone (docs/android.md "Checks on the phone"): whether Harmony can patch on Android's runtime, which of the
-/// desktop's native libraries load, what the Vulkan device offers, and that the launch preset parses. Written to logcat (tag DOTNET) and to
+/// desktop's native libraries load, whether the shader compiler works, what the Vulkan device offers, and that the launch preset parses. Written to logcat (tag DOTNET) and to
 /// <c>checks.txt</c> in the app's external files folder.
 /// </summary>
 sealed class PlatformChecks
@@ -79,16 +81,19 @@ sealed class PlatformChecks
         Line(true, $"runtime {RuntimeInformation.FrameworkDescription} {RuntimeInformation.ProcessArchitecture}");
         CheckHarmony();
         foreach (var name in NativeLibraries) CheckLibrary(name);
+        CheckShaderCompiler();
         CheckLaunchArguments(launchArguments);
     }
 
     /// <summary>
-    /// Patches <see cref="Answer"/> with a postfix through the game's Harmony and calls it: code mods patch this way (docs/modding.md).
+    /// Patches <see cref="Answer"/> with a postfix through the game's Harmony, on Android's MonoMod platform (<see cref="AndroidHarmony"/>), and
+    /// calls it: code mods patch this way (docs/modding.md).
     /// </summary>
     void CheckHarmony()
     {
         try
         {
+            AndroidHarmony.Install();
             var harmony = new Harmony("meitou.android.check");
             var original = AccessTools.Method(typeof(PlatformChecks), nameof(Answer));
             var postfix = new HarmonyMethod(AccessTools.Method(typeof(PlatformChecks), nameof(AnswerPostfix)));
@@ -124,6 +129,26 @@ sealed class PlatformChecks
         bool loads = NativeLibrary.TryLoad(name, typeof(PlatformChecks).Assembly, null, out var handle);
         if (loads) NativeLibrary.Free(handle);
         Line(loads, $"native library {name} {(loads ? "loads" : "missing")}");
+    }
+
+    /// <summary>
+    /// The game's shader compiler turns a small program into SPIR-V through shaderc, with no cache, as the renderers' programs are.
+    /// </summary>
+    void CheckShaderCompiler()
+    {
+        const string vertex = "#version 450\nvoid main() { gl_Position = vec4(0.0, 0.0, 0.0, 1.0); }\n";
+        const string fragment = "#version 450\nlayout(location = 0) out vec4 colour;\nvoid main() { colour = vec4(1.0); }\n";
+        try
+        {
+            var options = new ShaderCompileOptions { UseDiskCache = false, UseMemoryCache = false };
+            var program = new GlslProgramCompiler(options).Compile(vertex, fragment);
+            bool ok = program.VertexSpirv.Length > 0 && program.FragmentSpirv.Length > 0;
+            Line(ok, $"shader compiler: {program.VertexSpirv.Length} + {program.FragmentSpirv.Length} bytes of SPIR-V");
+        }
+        catch (Exception e)
+        {
+            Line(false, $"shader compiler {e}");
+        }
     }
 
     /// <summary>

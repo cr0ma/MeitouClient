@@ -530,3 +530,5 @@ launchSettings.json
 
 # Native libraries built for older macOS releases
 macos-runtime/
+# The Android native libraries tools/scripts/build-native-android.sh builds.
+android-runtime/

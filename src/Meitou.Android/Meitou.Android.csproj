@@ -31,6 +31,8 @@
          control channel and the bots' signal handlers, IL3000 the Wayland desktop's assembly path, CA2255 the desktop's native library folder
          (NativeLibraryPaths). docs/android.md "What breaks". -->
     <NoWarn>$(NoWarn);CA1416;IL3000;CA2255</NoWarn>
+    <!-- The publicizer's IgnoresAccessChecksToAttribute is also in a referenced assembly. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
   </PropertyGroup>
 
   <!-- The game's sources, less what cannot run on a phone: the Metal backend, and the dedicated server's web dashboard (ASP.NET Core has no
@@ -51,6 +53,24 @@
     <!-- Silk.NET's SDL window for Android is not used (MainActivity draws into its own SurfaceView): its libSDL2.so stays out of the APK. -->
     <PackageReference Include="Silk.NET.Windowing.Sdl" Version="2.23.0" ExcludeAssets="all" />
   </ItemGroup>
+
+  <!-- Patching/AndroidSystem implements MonoMod's platform interface, internal in Harmony's merged assembly. -->
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <Publicize Include="0Harmony" />
+  </ItemGroup>
+
+  <!-- shaderc and OpenAL Soft for the phone, built by tools/scripts/build-native-android.sh (no package ships them for Android). -->
+  <PropertyGroup>
+    <MeitouAndroidRuntime>$(MSBuildThisFileDirectory)../../android-runtime/arm64-v8a/</MeitouAndroidRuntime>
+  </PropertyGroup>
+  <ItemGroup>
+    <AndroidNativeLibrary Include="$(MeitouAndroidRuntime)libshaderc_shared.so;$(MeitouAndroidRuntime)libopenal.so" Abi="arm64-v8a" />
+  </ItemGroup>
+  <Target Name="RequireAndroidRuntime" BeforeTargets="Build">
+    <Error Condition="!Exists('$(MeitouAndroidRuntime)libshaderc_shared.so') or !Exists('$(MeitouAndroidRuntime)libopenal.so')"
+           Text="android-runtime/arm64-v8a is missing shaderc or OpenAL: run tools/scripts/build-native-android.sh (docs/android.md)." />
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\Meitou.Core\Meitou.Core.csproj" />
