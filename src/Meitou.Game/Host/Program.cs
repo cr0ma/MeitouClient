@@ -54,8 +54,9 @@ static class Program
     /// <summary>
     /// Runs the game from the command line: the launcher's settings schema and hardware probe first, then the options, the install, the data check
     /// and the other one-shot modes, then the window and the game loop; returns the process's exit code (2 for bad options, 1 without an install).
+    /// The Android app starts the game here too (src/Meitou.Android, docs/android.md).
     /// </summary>
-    static int Run(string[] args)
+    internal static int Run(string[] args)
     {
         GameConsole.AttachToParent();
         // The launcher's settings description (package-release.ps1): no log, window or game files.

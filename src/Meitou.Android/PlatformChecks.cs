@@ -61,7 +61,7 @@ sealed class PlatformChecks
     /// <summary>
     /// Adds a line to the report and to the log; a failed one marks the run as not passed.
     /// </summary>
-    void Line(bool passed, string text)
+    public void Line(bool passed, string text)
     {
         if (!passed) _allPassed = false;
         string line = (passed ? "ok    " : "FAIL  ") + text;

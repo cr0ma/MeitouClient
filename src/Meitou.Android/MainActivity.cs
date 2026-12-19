@@ -8,7 +8,7 @@ namespace Meitou.Android;
 
 /// <summary>
 /// The prototype's one screen (docs/android.md): a full-screen <see cref="SurfaceView"/> the game's Vulkan device draws into, landscape, kept on.
-/// The platform checks run at start and once the device is made.
+/// The platform checks run at start and once the device is made; the game starts when Kenshi's files are on the phone (<see cref="AndroidGame"/>).
 /// </summary>
 [Activity(Label = "MeitouClient", MainLauncher = true, Theme = "@android:style/Theme.Black.NoTitleBar.Fullscreen",
     ScreenOrientation = ScreenOrientation.SensorLandscape,
@@ -45,6 +45,19 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         view.Holder?.AddCallback(this);
         SetContentView(view);
         _checks.RunRuntimeChecks(LaunchArguments);
+        StartGame();
+    }
+
+    /// <summary>
+    /// Starts the game when Kenshi's files have been copied to the phone (<see cref="AndroidGame.InstallFolder"/>).
+    /// </summary>
+    void StartGame()
+    {
+        if (GetExternalFilesDir(null)?.AbsolutePath is not { } files) return;
+
+        var game = new AndroidGame(files);
+        _checks.Line(game.HasInstall, $"kenshi install {(game.HasInstall ? "found" : "missing")} at {game.InstallFolder}");
+        if (game.HasInstall) game.Start(LaunchArguments);
     }
 
     /// <summary>
