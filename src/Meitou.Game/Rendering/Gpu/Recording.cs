@@ -76,6 +76,12 @@ public static class Recording
     /// waking the job threads costs more than a few draws (32; 0 always threads).
     /// </summary>
     public static int MinThreadedDraws { get; set; } = 32;
+
+    /// <summary>
+    /// GPU timestamps are written (the profiler's and the bench's pass times); off, the commands record none and the GPU times read zero. The
+    /// Android app turns them off: the Mali-G715 driver (54.3.0) crashes writing one inside a rendering instance (docs/android.md).
+    /// </summary>
+    public static bool Timestamps { get; set; } = true;
 }
 
 /// <summary>

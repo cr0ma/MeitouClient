@@ -1,5 +1,6 @@
 using Meitou.Content;
 using Meitou.Game.Host;
+using Meitou.Game.Rendering.Gpu;
 
 namespace Meitou.Android;
 
@@ -63,11 +64,22 @@ sealed class AndroidGame
     public void Start(string[] launchArguments)
     {
         Environment.SetEnvironmentVariable("KENSHI_PATH", InstallFolder);
+        UseMaliRecording();
         Directory.CreateDirectory(ControlFolder);
         string[] arguments = [.. launchArguments, .. ModeArguments(), "--control-dir", ControlFolder];
         Console.WriteLine("android   game arguments: " + string.Join(' ', arguments));
         var thread = new Thread(() => Run(arguments), StackBytes) { Name = "meitou-game", IsBackground = true };
         thread.Start();
+    }
+
+    /// <summary>
+    /// How the commands are recorded on the Pixel 9's Mali-G715 (driver 54.3.0, docs/android.md "Drawing"): every segment inline in the frame's
+    /// command buffer (<see cref="Recording.Mode"/> 0), and no GPU timestamps, which crash the driver inside a rendering instance.
+    /// </summary>
+    static void UseMaliRecording()
+    {
+        Recording.Mode = 0;
+        Recording.Timestamps = false;
     }
 
     /// <summary>

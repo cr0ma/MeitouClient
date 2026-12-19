@@ -55,6 +55,15 @@ driven with `adb shell`). The game does not draw into the app's window yet.
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
 a move order arrives and `quit` ends with exit code 0.
 
+### Drawing
+
+**Verified** on the Pixel 9 (cold starts, `--headless --new-game`, screenshots through the control channel): with every segment recorded
+inline (`Recording.Mode` 0) and no GPU timestamps (`Recording.Timestamps` off), the game draws the world for over 2 minutes at the start town
+and near Squin (terrain, characters, buildings, lights, interface) at 29 ticks/s, 15-16 ms CPU a frame, PSS peaking at 6.1 GB, thermal
+status 1. With timestamps the Mali driver crashes (null dereference in `write_timestamp` / `process_timestamp_disjoint`) inside a rendering
+instance, inline or in a secondary; with secondaries recorded on the job threads (mode 2) the driver aborts on a double free in
+`vkDestroyCommandPool` within seconds. `AndroidGame` sets mode 0 and no timestamps.
+
 ## Checks on the phone
 
 `PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to
