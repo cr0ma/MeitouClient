@@ -43,14 +43,15 @@ load; the launch preset parses with low-end on; the GPU, driver and Vulkan versi
 **Verified** on a Pixel 9 (Android 17, Mali-G715 driver 54.3.0, Vulkan 1.4.343) with the prototype's checks: .NET 11.0.1 runs on Arm64; the
 game's `VulkanDevice` accepts the GPU and the presenter makes a 2424x1080 `R8G8B8A8Unorm` FIFO swapchain of 6 images; `vulkan`, `freetype`
 and `e_sqlite3` load, `shaderc_shared` and `openal` do not; the launch preset parses with low-end on. The device has no BC, no ray query,
-no buffer device address, no memory budget and no `fillModeNonSolid`; it has tessellation, bindless, multi-draw indirect, push descriptors
-and fragment shading rate. Harmony's postfix fails with `NotImplementedException`.
+no buffer device address, no memory budget and no `fillModeNonSolid`; it has ASTC LDR, ETC2, tessellation, bindless, multi-draw indirect, push descriptors
+and fragment shading rate. Harmony's postfix fails (below).
 
 ## What breaks
 
 Each **Verified** by the Android build and the code named, or on the phone above.
 
-- **Harmony.** Patching a method throws `NotImplementedException` on the phone, so code mods that patch cannot load yet.
+- **Harmony.** Patching a method throws `NotImplementedException` from MonoMod's `PlatformTriple.CreateCurrentSystem` (the MonoMod merged
+  into Lib.Harmony 3.0.0-rc.7) when Harmony first asks for a detour factory, so code mods that patch cannot load on the phone.
 
 - **Native libraries.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
   `android-*` runtimes, so the APK has no shaderc and no OpenAL. SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) are in it.
