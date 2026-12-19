@@ -7,9 +7,11 @@ on the phone yet.
 ## Building
 
 Needs the `android` workload (`dotnet workload install android`), an Android SDK with the platform the workload asks for (API 37 with SDK pack
-37.2.65) and a JDK 21. The project is not in `MeitouClient.slnx`, so the solution builds without the workload.
+37.2.65), a JDK 21, and once, the NDK with CMake and Ninja for the native libraries. The project is not in `MeitouClient.slnx`, so the
+solution builds without the workload.
 
 ```
+ANDROID_NDK_HOME=<ndk> tools/scripts/build-native-android.sh   # android-runtime/arm64-v8a: shaderc, OpenAL Soft
 dotnet publish src/Meitou.Android -c Release -p:AndroidSdkDirectory=<sdk>
 adb install src/Meitou.Android/bin/Release/net11.0-android/android-arm64/publish/io.github.meitouclient-Signed.apk
 ```
@@ -28,6 +30,16 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 - **Window.** `AndroidWindow` takes the `ANativeWindow` of the view's `Surface` (libandroid) and makes the Vulkan surface with
   VK_KHR_android_surface; `AndroidDisplay` passes it to `VulkanDevice` through `VulkanDeviceOptions.CreateSurface`, then uses the desktop's
   `GpuContext` and `VulkanPresenter` on a thread of its own. The device and surface are gone before `surfaceDestroyed` returns.
+- **Native libraries.** `tools/scripts/build-native-android.sh` builds shaderc v2026.5 (with the glslang, SPIRV-Tools and SPIRV-Headers
+  commits its DEPS names) and OpenAL Soft 1.25.2 (OpenSL ES backend) with the NDK for API 33, 16 KB page alignment, static libc++; the build
+  stops without them.
+- **Harmony.** `Patching/AndroidHarmony.Install` gives the MonoMod merged into Lib.Harmony 3.0.0-rc.7 a system of its own (`AndroidSystem`)
+  before the first patch, through MonoMod's internal `PlatformTriple.SetPlatformTriple` (made reachable by Krafs.Publicizer). MonoMod
+  detects Android (`/data` and `/system/build.prop`) and has no system for it (`CreateCurrentSystem` throws `NotImplementedException`); its
+  Linux system needs glibc (`__errno_location`, glibc's `sysconf` numbers, a glibc helper library in `/tmp`). `AndroidSystem` uses bionic's
+  `mmap`/`mprotect`, flushes the instruction cache with its own arm64 routine, finds unreadable pages by `write` to a pipe (`EFAULT`), and
+  names the JIT `libclrjit.so` (mapped from the APK, so `/proc/self/maps` shows only `base.apk`). It has no native exception helper: an
+  exception thrown inside the JIT hook itself does not cross native frames. MonoMod's arm64 and CoreCLR 11 parts are used unchanged.
 - **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4`, parsed by the desktop's `GameOptions` and
   `WorldOptions`.
 
@@ -35,29 +47,29 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 
 `PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to
 `Android/data/io.github.meitouclient/files/checks.txt`. The screen is dark grey until the device is checked, then green when every check
-passed, amber otherwise. Checked: a Harmony postfix applies; the native libraries `vulkan`, `shaderc_shared`, `openal`, `freetype`, `e_sqlite3`
+passed, amber otherwise. Checked: a Harmony postfix applies; `GlslProgramCompiler` compiles a program with no cache; the native libraries `vulkan`, `shaderc_shared`, `openal`, `freetype`, `e_sqlite3`
 load; the launch preset parses with low-end on; the GPU, driver and Vulkan version; BC, ASTC LDR and ETC2 support; `VulkanDevice.DescribeFeatures`.
 
 ## On the Pixel 9
 
 **Verified** on a Pixel 9 (Android 17, Mali-G715 driver 54.3.0, Vulkan 1.4.343) with the prototype's checks: .NET 11.0.1 runs on Arm64; the
-game's `VulkanDevice` accepts the GPU and the presenter makes a 2424x1080 `R8G8B8A8Unorm` FIFO swapchain of 6 images; `vulkan`, `freetype`
-and `e_sqlite3` load, `shaderc_shared` and `openal` do not; the launch preset parses with low-end on. The device has no BC, no ray query,
-no buffer device address, no memory budget and no `fillModeNonSolid`; it has ASTC LDR, ETC2, tessellation, bindless, multi-draw indirect, push descriptors
-and fragment shading rate. Harmony's postfix fails (below).
+game's `VulkanDevice` accepts the GPU and the presenter makes a 2424x1080 `R8G8B8A8Unorm` FIFO swapchain of 6 images; `vulkan`,
+`shaderc_shared`, `openal`, `freetype` and `e_sqlite3` load; `GlslProgramCompiler` compiles the check's program to SPIR-V; the Harmony
+postfix applies; the launch preset parses with low-end on. The device has no BC, no ray query, no buffer device address, no memory budget and
+no `fillModeNonSolid`; it has ASTC LDR, ETC2, tessellation, bindless, multi-draw indirect, push descriptors and fragment shading rate.
+**Observed** with a patch test run on the phone outside the repo (4 KB pages, six cold starts): a prefix, instance postfix, transpiler and
+finalizer apply, an exception from a patched method reaches its caller, a patched method runs 200,000 calls, a .NET method
+(`StringBuilder.Clear`) patches, and unpatching restores the original. `build-native-android.sh` also runs unchanged from Git Bash on
+Windows (NDK r30).
 
 ## What breaks
 
 Each **Verified** by the Android build and the code named, or on the phone above.
 
-- **Harmony.** Patching a method throws `NotImplementedException` from MonoMod's `PlatformTriple.CreateCurrentSystem` (the MonoMod merged
-  into Lib.Harmony 3.0.0-rc.7) when Harmony first asks for a detour factory, so code mods that patch cannot load on the phone.
 
-- **Native libraries.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
-  `android-*` runtimes, so the APK has no shaderc and no OpenAL. SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) are in it.
-- **Shaders.** `GlslProgramCompiler` compiles GLSL built at run time (variants, string-assembled programs such as `GiResolveShaders`) with
-  shaderc; its disk cache (`ShaderCache`, `.spvpair` keyed by the GLSL) only skips programs already compiled. Without shaderc on the phone
-  any program not in the cache fails.
+- **Native packages.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
+  `android-*` runtimes (hence the script); SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) come with their packages. Shaders
+  must compile on the phone: `GlslProgramCompiler` compiles GLSL built at run time, and its disk cache only skips programs already compiled.
 - **BC textures.** `VulkanDevice` enables `textureCompressionBC` only where offered, but `WorldTextureCache.CanUploadCompressed` (and the
   other stored-block uploads: terrain, UI, sky, impostors, post) pass BC1-BC5/BC7 through without asking the device. **Observed** (gpuinfo.org, Pixel 9a report 54329, same GPU): the
   Mali-G715 offers no BC, and ASTC LDR and ETC2.
@@ -68,12 +80,6 @@ Each **Verified** by the Android build and the code named, or on the phone above
   silences (CA1416, IL3000, CA2255).
 
 ## Plan
-
-### Native libraries
-
-1. Build shaderc (`libshaderc_shared.so`) and OpenAL Soft (AAudio/OpenSL backends) for android-arm64 with the NDK in CI, with 16 KB page
-   alignment (`-Wl,-z,max-page-size=16384`), and add them to the APK as `AndroidNativeLibrary`. Runtime compilation stays the one path, as on
-   the desktop; a cache filled on a PC is only a warm start.
 
 ### BC textures to ASTC
 
