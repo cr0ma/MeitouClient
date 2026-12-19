@@ -99,7 +99,7 @@ sealed class PlatformChecks
         }
         catch (Exception e)
         {
-            Line(false, $"harmony {e.GetType().Name}: {e.Message}");
+            Line(false, $"harmony {e}");
         }
     }
 
@@ -150,14 +150,17 @@ sealed class PlatformChecks
 
     /// <summary>
     /// What the Vulkan device offers that the renderers rely on: the device line, its texture compression families and the features the
-    /// renderers read (<see cref="VulkanDevice.DescribeFeatures"/>). BC missing fails: Kenshi's textures are BC (docs/android.md).
+    /// renderers read (<see cref="VulkanDevice.DescribeFeatures"/>). BC missing fails: Kenshi's textures are BC (docs/android.md). Once per process:
+    /// a surface made again (the app back from the background) makes the same device.
     /// </summary>
     public void RunDeviceChecks(VulkanDevice device)
     {
+        if (_deviceChecked) return;
+
         Line(true, $"gpu {device.DeviceName} driver {device.DriverVersion} vulkan {PackedVersion.Vulkan(device.Properties.ApiVersion)}");
         device.Vk.GetPhysicalDeviceFeatures(device.PhysicalDevice, out PhysicalDeviceFeatures core);
         Line(device.TextureCompressionBc, $"textureCompressionBC={device.TextureCompressionBc}");
-        Line(true, $"textureCompressionASTC_LDR={core.TextureCompressionAstcLdr} textureCompressionETC2={core.TextureCompressionEtc2}");
+        Line(true, $"textureCompressionASTC_LDR={(bool)core.TextureCompressionAstcLdr} textureCompressionETC2={(bool)core.TextureCompressionEtc2}");
         foreach (var line in device.DescribeFeatures().Split('\n', StringSplitOptions.RemoveEmptyEntries)) Line(true, line.TrimEnd());
         _deviceChecked = true;
     }

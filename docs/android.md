@@ -38,9 +38,19 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 passed, amber otherwise. Checked: a Harmony postfix applies; the native libraries `vulkan`, `shaderc_shared`, `openal`, `freetype`, `e_sqlite3`
 load; the launch preset parses with low-end on; the GPU, driver and Vulkan version; BC, ASTC LDR and ETC2 support; `VulkanDevice.DescribeFeatures`.
 
+## On the Pixel 9
+
+**Verified** on a Pixel 9 (Android 17, Mali-G715 driver 54.3.0, Vulkan 1.4.343) with the prototype's checks: .NET 11.0.1 runs on Arm64; the
+game's `VulkanDevice` accepts the GPU and the presenter makes a 2424x1080 `R8G8B8A8Unorm` FIFO swapchain of 6 images; `vulkan`, `freetype`
+and `e_sqlite3` load, `shaderc_shared` and `openal` do not; the launch preset parses with low-end on. The device has no BC, no ray query,
+no buffer device address, no memory budget and no `fillModeNonSolid`; it has tessellation, bindless, multi-draw indirect, push descriptors
+and fragment shading rate. Harmony's postfix fails with `NotImplementedException`.
+
 ## What breaks
 
-Each **Verified** by the Android build and the code named.
+Each **Verified** by the Android build and the code named, or on the phone above.
+
+- **Harmony.** Patching a method throws `NotImplementedException` on the phone, so code mods that patch cannot load yet.
 
 - **Native libraries.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
   `android-*` runtimes, so the APK has no shaderc and no OpenAL. SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) are in it.
