@@ -47,8 +47,9 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 
 `AndroidGame` starts the game when Kenshi's install is in the app's external files folder (`Android/data/<app id>/files/Kenshi`, with `data/`,
 `mods/`, `locale/` and the `.cfg` files copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
-saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--no-gpu --new-game` and the control
-channel in `files/control` ([agent playtest](agent-playtest.md), driven with `adb shell`). The renderers are not started yet.
+saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--no-gpu --new-game` (or the lines
+of `files/args.txt`, e.g. `--headless` to draw offscreen) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
+driven with `adb shell`). The game does not draw into the app's window yet.
 
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
@@ -81,9 +82,10 @@ Each **Verified** by the Android build and the code named, or on the phone above
 - **Native packages.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
   `android-*` runtimes (hence the script); SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) come with their packages. Shaders
   must compile on the phone: `GlslProgramCompiler` compiles GLSL built at run time, and its disk cache only skips programs already compiled.
-- **BC textures.** `VulkanDevice` enables `textureCompressionBC` only where offered, but `WorldTextureCache.CanUploadCompressed` (and the
-  other stored-block uploads: terrain, UI, sky, impostors, post) pass BC1-BC5/BC7 through without asking the device. **Observed** (gpuinfo.org, Pixel 9a report 54329, same GPU): the
-  Mali-G715 offers no BC, and ASTC LDR and ETC2.
+- **BC textures.** Where the device has no `textureCompressionBC`, `VulkanDevice.DecodesBlocks` stores BC1-BC5/BC7 textures as RGBA8
+  (`StoredFormat`, used by image and view creation) and the uploaders decode each block upload on the CPU first (`BlockDecoding`), so every
+  renderer's stored-block path works unchanged, at 4-8 times the memory of the blocks and a CPU decode per upload. The Mali-G715 has no BC
+  (above).
 - **Command line.** Thirteen places read `Environment.GetCommandLineArgs()` (e.g. `GameLoop.CreateSettingsPanel` for `--low-end`), which
   holds no game arguments in an Android app.
 - **Desktop-only code** compiles but must not run: the GLFW window (`VulkanDisplay.OpenWindow`), the console's stdin control channel
@@ -94,13 +96,11 @@ Each **Verified** by the Android build and the code named, or on the phone above
 
 ### BC textures to ASTC
 
-1. Gate every stored-block upload on the device (`TextureCompressionBc`), in one helper the sites share; without BC the existing RGBA8 decode
-   (`TextureLoader.FromDds`) is the fallback, so the phone draws before any conversion exists.
-2. Convert on first start into a cache in the app's files folder, keyed by the file's path, size and modification time: BC1/BC2/BC3/BC7 to
+1. Convert on first start into a cache in the app's files folder, keyed by the file's path, size and modification time: BC1/BC2/BC3/BC7 to
    ASTC 4x4 (`VK_FORMAT_ASTC_4x4_*_BLOCK`), BC4/BC5 to EAC R11/RG11 (`VK_FORMAT_EAC_R11*` / `RG11*`), which hold the same one- and two-channel
    data. Encode from the decoded RGBA with Arm's astcenc (Apache-2.0) built for android-arm64, on worker threads, with a progress screen; the
    texture loaders read the cache in place of the `.dds` and keep their mip dropping. Mods' new or changed files are converted at the next start.
-3. Add the ASTC and EAC formats to `GlConventions` and to the size tables (`WorldTextureCache.ChainBytes`); ASTC 4x4 is 16 bytes per block,
+2. Add the ASTC and EAC formats to `GlConventions` and to the size tables (`WorldTextureCache.ChainBytes`); ASTC 4x4 is 16 bytes per block,
    as BC3.
 
 ### Kenshi's files from a PC install

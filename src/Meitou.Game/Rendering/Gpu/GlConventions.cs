@@ -1,3 +1,4 @@
+using Meitou.Data.Textures;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Rendering.Gpu.Shaders;
 using Silk.NET.Vulkan;
@@ -58,6 +59,20 @@ public static class GlConventions
         GlEnum.CompressedRgRgtc2 => Format.BC5UnormBlock,
         (GlEnum)InternalFormat.CompressedRgbaBptcUnorm => Format.BC7UnormBlock,
         _ => throw new NotSupportedException($"texture format {f}"),
+    };
+
+    /// <summary>
+    /// The block format of a block-compressed GL internal format, or null for any other.
+    /// </summary>
+    public static DdsFormat? BlockFormat(InternalFormat f) => f switch
+    {
+        InternalFormat.CompressedRgbS3TcDxt1Ext or InternalFormat.CompressedRgbaS3TcDxt1Ext => DdsFormat.Bc1,
+        InternalFormat.CompressedRgbaS3TcDxt3Ext => DdsFormat.Bc2,
+        InternalFormat.CompressedRgbaS3TcDxt5Ext => DdsFormat.Bc3,
+        InternalFormat.CompressedRedRgtc1 => DdsFormat.Bc4,
+        InternalFormat.CompressedRgRgtc2 => DdsFormat.Bc5,
+        InternalFormat.CompressedRgbaBptcUnorm => DdsFormat.Bc7,
+        _ => null,
     };
 
     /// <summary>

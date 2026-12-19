@@ -88,12 +88,21 @@ public sealed unsafe class Uploader : IGpuUploads
     }
 
     /// <summary>
-    /// Writes texels of one level and layer (tightly packed, in the texture's format; for block-compressed formats whole blocks).
+    /// Writes texels of one level and layer (tightly packed, in the texture's format; for block-compressed formats whole blocks, decoded first
+    /// where the device stores them decoded: <see cref="BlockDecoding"/>).
     /// </summary>
     public void Write(GpuTexture target, int level, int layer, in PixelRect region, ReadOnlySpan<byte> data)
     {
         if (data.IsEmpty) return;
 
+        BlockDecoding.Write(_ctx.Device, target, level, layer, region, data, WriteStored);
+    }
+
+    /// <summary>
+    /// Writes texels already in the image's stored format.
+    /// </summary>
+    void WriteStored(GpuTexture target, int level, int layer, in PixelRect region, ReadOnlySpan<byte> data)
+    {
         var staging = _ctx.Frame.Staging.Write(data);
         var copy = new BufferImageCopy
         {
@@ -198,6 +207,14 @@ public sealed unsafe class UploadBatch : IGpuUploadBatch
             return;
         }
 
+        BlockDecoding.Write(_ctx.Device, target, level, layer, region, data, WriteStored);
+    }
+
+    /// <summary>
+    /// Writes texels already in the image's stored format into the batch's own staging.
+    /// </summary>
+    void WriteStored(GpuTexture target, int level, int layer, in PixelRect region, ReadOnlySpan<byte> data)
+    {
         var (buffer, offset) = Stage(data);
         var copy = new BufferImageCopy
         {

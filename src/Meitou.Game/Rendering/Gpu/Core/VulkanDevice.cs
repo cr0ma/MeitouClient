@@ -451,7 +451,7 @@ public sealed unsafe class VulkanDevice : IDisposable
                 SType = StructureType.ImageViewCreateInfo,
                 Image = _textureTable[texture.Index].Image,
                 ViewType = VkViewType(type),
-                Format = GlConventions.VkFormat(texture.Desc.Format),
+                Format = StoredFormat(texture.Desc.Format),
                 Components = VkSwizzle(swizzle),
                 SubresourceRange = new ImageSubresourceRange(GlConventions.VkAspect(texture.Desc), (uint)baseLevel, (uint)levels, (uint)baseLayer,
                     (uint)layers),
@@ -717,6 +717,18 @@ public sealed unsafe class VulkanDevice : IDisposable
     /// BC texture compression (the core <c>textureCompressionBC</c> feature).
     /// </summary>
     public bool TextureCompressionBc { get; private set; }
+
+    /// <summary>
+    /// Whether textures of <paramref name="format"/> are stored decoded: a BC format on a device without <see cref="TextureCompressionBc"/>
+    /// (Android's Mali and Adreno GPUs, docs/android.md "BC textures"). Such a texture is RGBA8 on the GPU, and its block uploads are decoded on
+    /// the CPU (<see cref="BlockDecoding"/>); its shaders read the same channels.
+    /// </summary>
+    public bool DecodesBlocks(InternalFormat format) => !TextureCompressionBc && GlConventions.BlockFormat(format) is not null;
+
+    /// <summary>
+    /// The Vulkan format textures of <paramref name="format"/> are stored in on this device (<see cref="DecodesBlocks"/>).
+    /// </summary>
+    public Format StoredFormat(InternalFormat format) => DecodesBlocks(format) ? Format.R8G8B8A8Unorm : GlConventions.VkFormat(format);
     /// <summary>
     /// Per-attachment blend state (the core <c>independentBlend</c> feature).
     /// </summary>
