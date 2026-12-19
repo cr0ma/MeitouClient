@@ -1,0 +1,124 @@
+using Android.App;
+using Android.Content.PM;
+using Android.OS;
+using Android.Views;
+using Meitou.Game.Rendering.Gpu.Core;
+
+namespace Meitou.Android;
+
+/// <summary>
+/// The prototype's one screen (docs/android.md): a full-screen <see cref="SurfaceView"/> the game's Vulkan device draws into, landscape, kept on.
+/// The platform checks run at start and once the device is made; the game starts when Kenshi's files are on the phone (<see cref="AndroidGame"/>).
+/// </summary>
+[Activity(Label = "MeitouClient", MainLauncher = true, Theme = "@android:style/Theme.Black.NoTitleBar.Fullscreen",
+    ScreenOrientation = ScreenOrientation.SensorLandscape,
+    ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.Keyboard)]
+public sealed class MainActivity : Activity, ISurfaceHolderCallback
+{
+    /// <summary>
+    /// The command line the game starts with on a phone: the desktop's low-end preset and the lowest texture quality, as the agents' runs use
+    /// (CLAUDE.md "Running the game").
+    /// </summary>
+    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4"];
+
+    /// <summary>
+    /// The checks' results, kept across surfaces.
+    /// </summary>
+    readonly PlatformChecks _checks = new();
+    /// <summary>
+    /// The window of the surface now; null without one.
+    /// </summary>
+    AndroidWindow? _window;
+    /// <summary>
+    /// The display drawing into <see cref="_window"/>; null without one.
+    /// </summary>
+    AndroidDisplay? _display;
+
+    /// <summary>
+    /// Shows the surface view and runs the checks that need no device.
+    /// </summary>
+    protected override void OnCreate(Bundle? savedInstanceState)
+    {
+        base.OnCreate(savedInstanceState);
+        Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
+        var view = new SurfaceView(this);
+        view.Holder?.AddCallback(this);
+        SetContentView(view);
+        UseDataFolder();
+        _checks.RunRuntimeChecks(LaunchArguments);
+        StartGame();
+    }
+
+    /// <summary>
+    /// Meitou's data folder (settings, saves, logs) in the external files folder, where it can be reached over USB; set before anything reads it,
+    /// as the first read keeps it (<see cref="Meitou.Content.DataFolder.Root"/>).
+    /// </summary>
+    void UseDataFolder()
+    {
+        if (GetExternalFilesDir(null)?.AbsolutePath is not { } files) return;
+
+        Meitou.Content.DataFolder.Use(Path.Combine(files, "Meitou"));
+    }
+
+    /// <summary>
+    /// Starts the game when Kenshi's files have been copied to the phone (<see cref="AndroidGame.InstallFolder"/>).
+    /// </summary>
+    void StartGame()
+    {
+        if (GetExternalFilesDir(null)?.AbsolutePath is not { } files) return;
+
+        var game = new AndroidGame(files);
+        _checks.Line(game.HasInstall, $"kenshi install {(game.HasInstall ? "found" : "missing")} at {game.InstallFolder}");
+        if (game.HasInstall) game.Start(LaunchArguments);
+    }
+
+    /// <summary>
+    /// A new surface: its native window and a display drawing into it.
+    /// </summary>
+    public void SurfaceCreated(ISurfaceHolder holder)
+    {
+        if (holder.Surface is not { } surface) return;
+
+        _window = new AndroidWindow(surface);
+        _display = new AndroidDisplay(_window, _checks.StatusColour, DeviceReady);
+        _display.Start();
+    }
+
+    /// <summary>
+    /// Nothing: the display reads the window's size every frame and remakes the swapchain when it changed.
+    /// </summary>
+    public void SurfaceChanged(ISurfaceHolder holder, global::Android.Graphics.Format format, int width, int height)
+    {
+    }
+
+    /// <summary>
+    /// The surface is going: the display stops (device and Vulkan surface gone) before its native window is released, as Android requires.
+    /// </summary>
+    public void SurfaceDestroyed(ISurfaceHolder holder)
+    {
+        _display?.Stop();
+        _display = null;
+        _window?.Dispose();
+        _window = null;
+        SaveReport();
+    }
+
+    /// <summary>
+    /// The device is made (on the frame thread): its checks, then the report saved.
+    /// </summary>
+    void DeviceReady(VulkanDevice device)
+    {
+        _checks.RunDeviceChecks(device);
+        SaveReport();
+    }
+
+    /// <summary>
+    /// Writes the checks' report to <c>checks.txt</c> in the app's external files folder (Android/data/&lt;app&gt;/files, reachable over USB).
+    /// </summary>
+    void SaveReport()
+    {
+        if (GetExternalFilesDir(null)?.AbsolutePath is not { } folder) return;
+
+        File.WriteAllText(Path.Combine(folder, "checks.txt"), _checks.Report);
+    }
+}

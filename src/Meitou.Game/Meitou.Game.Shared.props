@@ -1,0 +1,42 @@
+<Project>
+
+  <!-- What the game's sources need, imported by Meitou.Game and by Meitou.Android, which compiles the same sources for the phone
+       (docs/android.md): the packages, and the pictures and tables the game reads from its own assembly by logical name. -->
+  <ItemGroup>
+    <Using Include="Meitou.Localisation" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="11.0.0" />
+    <PackageReference Include="Silk.NET.Input" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Windowing" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.OpenAL" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.OpenAL.Soft.Native" Version="1.23.1" />
+    <!-- Pure-managed Opus codec for multiplayer proximity voice chat (BSD-3-Clause, THIRD_PARTY_NOTICES.md). -->
+    <PackageReference Include="Concentus" Version="2.2.3" />
+    <PackageReference Include="StbTrueTypeSharp" Version="1.26.12" />
+    <PackageReference Include="FreeTypeSharp" Version="3.1.0" />
+    <PackageReference Include="Silk.NET.Vulkan" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Vulkan.Extensions.EXT" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Vulkan.Extensions.KHR" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Shaderc" Version="2.23.0" />
+    <PackageReference Include="Silk.NET.Shaderc.Native" Version="2.23.0" />
+    <!-- The one Harmony every code mod patches through (docs/modding.md "Loading"): 0Harmony.dll with MonoMod merged in. -->
+    <PackageReference Include="Lib.Harmony" Version="3.0.0-rc.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The window icon: the two moons, 256 x 256 raw RGBA (assets/branding). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/branding/meitou-256.rgba" LogicalName="meitou-256.rgba" Link="Assets/meitou-256.rgba" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/branding/meitou-128.png" LogicalName="meitou-128.png" Link="Assets/meitou-128.png" />
+    <!-- The Meitou title's wordmark (TitleLogo). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/branding/kenshi-logo.png" LogicalName="kenshi-logo.png" Link="Assets/kenshi-logo.png" />
+    <!-- The picture under the luckyren Mode setting (SettingsMenuArt). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/luckyren-mode.png" LogicalName="luckyren-mode.png" Link="Assets/luckyren-mode.png" />
+    <!-- The high clouds' cirrus wisps, two shapes in R and G (HighClouds). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/high-cirrus.png" LogicalName="high-cirrus.png" Link="Assets/high-cirrus.png" />
+    <!-- How soft each ground texture is, for the ground trails (GroundSoftness). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/ground-softness.cfg" LogicalName="ground-softness.cfg" Link="Assets/ground-softness.cfg" />
+    <!-- SMAA's area and search lookup tables (SmaaLookup; MIT, assets/smaa/LICENSE.txt). -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/smaa/AreaTex.rg8" LogicalName="smaa-area.rg8" Link="Assets/smaa-area.rg8" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/smaa/SearchTex.r8" LogicalName="smaa-search.r8" Link="Assets/smaa-search.r8" />
+  </ItemGroup>
+
+</Project>

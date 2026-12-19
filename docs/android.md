@@ -1,0 +1,116 @@
+# Android
+
+`src/Meitou.Android` builds the game for android-arm64 (target: Pixel 9, Mali-G715, Vulkan 1.4). It is a prototype: one full-screen
+`SurfaceView`, the game's own Vulkan device drawing into it, and the platform checks below. The world, the interface and touch input do not run
+on the phone yet.
+
+## Building
+
+Needs the `android` workload (`dotnet workload install android`), an Android SDK with the platform the workload asks for (API 37 with SDK pack
+37.2.65), a JDK 21, and once, the NDK with CMake and Ninja for the native libraries. The project is not in `MeitouClient.slnx`, so the
+solution builds without the workload.
+
+```
+ANDROID_NDK_HOME=<ndk> tools/scripts/build-native-android.sh   # android-runtime/arm64-v8a: shaderc, OpenAL Soft
+dotnet publish src/Meitou.Android -c Release -p:AndroidSdkDirectory=<sdk>
+adb install src/Meitou.Android/bin/Release/net11.0-android/android-arm64/publish/io.github.meitouclient-Signed.apk
+```
+
+The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the manifest requires Vulkan 1.3.
+
+## How it is put together
+
+- **Sources.** The project compiles `src/Meitou.Game`'s sources itself (not a reference: Meitou.Game is a `net11.0` executable with ASP.NET
+  Core), less the Metal backend and the ASP.NET Core part of `Administration/`; `Administration/AdminSite.cs` here keeps the headless loop
+  compiling and never starts a dashboard. Core, Data, Simulation and Lua are referenced unchanged. Packages and embedded assets come from
+  `Meitou.Game.Shared.props`, which both projects import.
+- **Runtime.** **Verified** (build, .NET SDK 11.0.101): `net11.0-android` runs on CoreCLR, not Mono: the APK carries `libcoreclr.so` and
+  `libclrjit.so`, and the SDK refuses `RunAOTCompilation` (XA1044). The project turns trimming and ReadyToRun off so that reflection (code
+  mods, MoonSharp) and Harmony see the same JIT-compiled code as on the desktop.
+- **Window.** `AndroidWindow` takes the `ANativeWindow` of the view's `Surface` (libandroid) and makes the Vulkan surface with
+  VK_KHR_android_surface; `AndroidDisplay` passes it to `VulkanDevice` through `VulkanDeviceOptions.CreateSurface`, then uses the desktop's
+  `GpuContext` and `VulkanPresenter` on a thread of its own. The device and surface are gone before `surfaceDestroyed` returns.
+- **Native libraries.** `tools/scripts/build-native-android.sh` builds shaderc v2026.5 (with the glslang, SPIRV-Tools and SPIRV-Headers
+  commits its DEPS names) and OpenAL Soft 1.25.2 (OpenSL ES backend) with the NDK for API 33, 16 KB page alignment, static libc++; the build
+  stops without them.
+- **Harmony.** `Patching/AndroidHarmony.Install` gives the MonoMod merged into Lib.Harmony 3.0.0-rc.7 a system of its own (`AndroidSystem`)
+  before the first patch, through MonoMod's internal `PlatformTriple.SetPlatformTriple` (made reachable by Krafs.Publicizer). MonoMod
+  detects Android (`/data` and `/system/build.prop`) and has no system for it (`CreateCurrentSystem` throws `NotImplementedException`); its
+  Linux system needs glibc (`__errno_location`, glibc's `sysconf` numbers, a glibc helper library in `/tmp`). `AndroidSystem` uses bionic's
+  `mmap`/`mprotect`, flushes the instruction cache with its own arm64 routine, finds unreadable pages by `write` to a pipe (`EFAULT`), and
+  names the JIT `libclrjit.so` (mapped from the APK, so `/proc/self/maps` shows only `base.apk`). It has no native exception helper: an
+  exception thrown inside the JIT hook itself does not cross native frames. MonoMod's arm64 and CoreCLR 11 parts are used unchanged.
+- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4`, parsed by the desktop's `GameOptions` and
+  `WorldOptions`.
+
+## Running the game
+
+`AndroidGame` starts the game when Kenshi's install is in the app's external files folder (`Android/data/<app id>/files/Kenshi`, with `data/`,
+`mods/`, `locale/` and the `.cfg` files copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
+saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--no-gpu --new-game` (or the lines
+of `files/args.txt`, e.g. `--headless` to draw offscreen) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
+driven with `adb shell`). The game does not draw into the app's window yet.
+
+**Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
+at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
+a move order arrives and `quit` ends with exit code 0.
+
+## Checks on the phone
+
+`PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to
+`Android/data/io.github.meitouclient/files/checks.txt`. The screen is dark grey until the device is checked, then green when every check
+passed, amber otherwise. Checked: a Harmony postfix applies; `GlslProgramCompiler` compiles a program with no cache; the native libraries `vulkan`, `shaderc_shared`, `openal`, `freetype`, `e_sqlite3`
+load; the launch preset parses with low-end on; the GPU, driver and Vulkan version; BC, ASTC LDR and ETC2 support; `VulkanDevice.DescribeFeatures`.
+
+## On the Pixel 9
+
+**Verified** on a Pixel 9 (Android 17, Mali-G715 driver 54.3.0, Vulkan 1.4.343) with the prototype's checks: .NET 11.0.1 runs on Arm64; the
+game's `VulkanDevice` accepts the GPU and the presenter makes a 2424x1080 `R8G8B8A8Unorm` FIFO swapchain of 6 images; `vulkan`,
+`shaderc_shared`, `openal`, `freetype` and `e_sqlite3` load; `GlslProgramCompiler` compiles the check's program to SPIR-V; the Harmony
+postfix applies; the launch preset parses with low-end on. The device has no BC, no ray query, no buffer device address, no memory budget and
+no `fillModeNonSolid`; it has ASTC LDR, ETC2, tessellation, bindless, multi-draw indirect, push descriptors and fragment shading rate.
+**Observed** with a patch test run on the phone outside the repo (4 KB pages, six cold starts): a prefix, instance postfix, transpiler and
+finalizer apply, an exception from a patched method reaches its caller, a patched method runs 200,000 calls, a .NET method
+(`StringBuilder.Clear`) patches, and unpatching restores the original. `build-native-android.sh` also runs unchanged from Git Bash on
+Windows (NDK r30).
+
+## What breaks
+
+Each **Verified** by the Android build and the code named, or on the phone above.
+
+
+- **Native packages.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
+  `android-*` runtimes (hence the script); SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) come with their packages. Shaders
+  must compile on the phone: `GlslProgramCompiler` compiles GLSL built at run time, and its disk cache only skips programs already compiled.
+- **BC textures.** Where the device has no `textureCompressionBC`, `VulkanDevice.DecodesBlocks` stores BC1-BC5/BC7 textures as RGBA8
+  (`StoredFormat`, used by image and view creation) and the uploaders decode each block upload on the CPU first (`BlockDecoding`), so every
+  renderer's stored-block path works unchanged, at 4-8 times the memory of the blocks and a CPU decode per upload. The Mali-G715 has no BC
+  (above).
+- **Command line.** Thirteen places read `Environment.GetCommandLineArgs()` (e.g. `GameLoop.CreateSettingsPanel` for `--low-end`), which
+  holds no game arguments in an Android app.
+- **Desktop-only code** compiles but must not run: the GLFW window (`VulkanDisplay.OpenWindow`), the console's stdin control channel
+  (`GameConsole`), the bots' POSIX signals (`BotMode`), the Wayland path (`WaylandDesktop`). These are the analyser warnings the project
+  silences (CA1416, IL3000, CA2255).
+
+## Plan
+
+### BC textures to ASTC
+
+1. Convert on first start into a cache in the app's files folder, keyed by the file's path, size and modification time: BC1/BC2/BC3/BC7 to
+   ASTC 4x4 (`VK_FORMAT_ASTC_4x4_*_BLOCK`), BC4/BC5 to EAC R11/RG11 (`VK_FORMAT_EAC_R11*` / `RG11*`), which hold the same one- and two-channel
+   data. Encode from the decoded RGBA with Arm's astcenc (Apache-2.0) built for android-arm64, on worker threads, with a progress screen; the
+   texture loaders read the cache in place of the `.dds` and keep their mip dropping. Mods' new or changed files are converted at the next start.
+2. Add the ASTC and EAC formats to `GlConventions` and to the size tables (`WorldTextureCache.ChainBytes`); ASTC 4x4 is 16 bytes per block,
+   as BC3.
+
+### Kenshi's files from a PC install
+
+1. The player copies the PC's Kenshi folder (with `data/` and `mods/`) to `Android/data/io.github.meitouclient/files/Kenshi` over USB; the
+   app sets `KENSHI_PATH` to it before `GameInstall.Locate` and shows where to copy when `GameInstall.IsValid` fails.
+2. Then an in-app import through Android's folder picker (`ACTION_OPEN_DOCUMENT_TREE`) that copies the same folders, for players without a PC
+   cable.
+3. `GameFiles.Resolve` already resolves case, as on Linux.
+
+### Touch
+
+The touch layer follows the project's FigCraft mockups.

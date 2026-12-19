@@ -384,7 +384,7 @@ sealed class DebugOverlays(GameHost host)
     int _inspectorShown = -1;
 
     /// <summary>
-    /// Once a frame: the inspector's hulls go to their renderer when they changed (docs/viewer.md "Pick & collision inspector").
+    /// Once a frame: the inspector's hulls go to their renderer when they changed (docs/viewer.md "Pick &amp; collision inspector").
     /// </summary>
     internal void UpdateInspectorOverlay()
     {

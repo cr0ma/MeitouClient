@@ -10,6 +10,7 @@ used as a naming reference for our 1.0.68 analysis; they are **Observed** until 
 
 Not built, by design: the original's in-game level editor and fog editor (`Kenshi_LevelEditor`, `Fog_Editor`, Shift+F12; [UI input](game/ui-input.md)); the developer key tools listed there.
 
+- [android](android.md): the Android prototype (`src/Meitou.Android`): building the APK, the phone checks, what breaks, the plan
 - [animation](animation.md)
 - [bench](bench.md)
 - [dedicated-server](dedicated-server.md): the dedicated server's Docker image on GHCR: mounts, port, arguments, persistence

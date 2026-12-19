@@ -6,8 +6,8 @@ using Meitou.Game.Building;
 namespace Meitou.Game.DevTools;
 
 /// <summary>
-/// The pick & collision inspector (Meitou only; the host's inspector menu, opened from the F10 menu's Tools row, switches these on and off;
-/// docs/viewer.md "Pick & collision inspector"): what is under the cursor and why a click would pick it. The panel is a text list (the ground point,
+/// The pick &amp; collision inspector (Meitou only; the host's inspector menu, opened from the F10 menu's Tools row, switches these on and off;
+/// docs/viewer.md "Pick &amp; collision inspector"): what is under the cursor and why a click would pick it. The panel is a text list (the ground point,
 /// the zone, the building a click would select with its hull, the other buildings the ray passes); the rest is drawn on the world for those
 /// buildings: the pick hull a click uses, each collision shape's own hull, and the real collision triangles.
 /// </summary>

@@ -1,0 +1,82 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Android app (docs/android.md): Meitou.Game's sources compiled for android-arm64, with the Activity, the window and the Vulkan surface of
+       this folder in place of the desktop's Silk.NET window. Simulation, Data, Lua and Core are referenced unchanged. -->
+
+  <PropertyGroup>
+    <TargetFramework>net11.0-android</TargetFramework>
+    <!-- Android 13: Vulkan 1.3 drivers ship from there on (the renderers need 1.3). -->
+    <SupportedOSPlatformVersion>33</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>android-arm64</RuntimeIdentifier>
+    <ApplicationId>io.github.meitouclient</ApplicationId>
+    <ApplicationTitle>MeitouClient</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>0.1</ApplicationDisplayVersion>
+    <RootNamespace>Meitou.Android</RootNamespace>
+    <!-- The game's name: Meitou.Simulation grants its internals to MeitouClient. -->
+    <AssemblyName>MeitouClient</AssemblyName>
+    <!-- One APK to install by hand (adb install, or opened on the phone), not a Play bundle. -->
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <!-- As the desktop build: the Android SDK turns the XML documentation file on, which checks every cref of the game's sources. -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- Every build carries its assemblies inside the APK, so a Debug APK installs by itself too (no fast deployment through the IDE). -->
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <!-- No trimming and no ReadyToRun: code mods and Lua reach the game by reflection, and Harmony patches what CoreCLR's JIT compiled, as on
+         the desktop (docs/android.md). -->
+    <PublishTrimmed>false</PublishTrimmed>
+    <AndroidLinkMode>None</AndroidLinkMode>
+    <PublishReadyToRun>false</PublishReadyToRun>
+    <!-- Analysers that see only this build of the game's sources, about desktop code that does not run on a phone: CA1416 the console's stdin
+         control channel and the bots' signal handlers, IL3000 the Wayland desktop's assembly path, CA2255 the desktop's native library folder
+         (NativeLibraryPaths). docs/android.md "What breaks". -->
+    <NoWarn>$(NoWarn);CA1416;IL3000;CA2255</NoWarn>
+    <!-- The publicizer's IgnoresAccessChecksToAttribute is also in a referenced assembly. -->
+    <NoWarn>$(NoWarn);CS0436</NoWarn>
+  </PropertyGroup>
+
+  <!-- The game's sources, less what cannot run on a phone: the Metal backend, and the dedicated server's web dashboard (ASP.NET Core has no
+       Android runtime; Administration/AdminSite.cs here stands in for it). -->
+  <ItemGroup>
+    <Compile Include="../Meitou.Game/**/*.cs" LinkBase="Game"
+             Exclude="../Meitou.Game/bin/**;../Meitou.Game/obj/**;../Meitou.Game/Rendering/Metal/**;../Meitou.Game/GameHost.Metal.cs;../Meitou.Game/Administration/AdminSite.cs;../Meitou.Game/Administration/AdminMap.cs;../Meitou.Game/Administration/AdminProperty.cs;../Meitou.Game/Administration/ServerLoad.cs" />
+  </ItemGroup>
+  <Import Project="../Meitou.Game/Meitou.Game.Shared.props" />
+
+  <ItemGroup>
+    <!-- The Android SDK's global usings clash with Vulkan's names (Result, ImageView, Filter). -->
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Android.OS.Bundle" />
+    <!-- Silk.NET.Windowing leaves GLFW out on Android; the desktop window code still compiles against it, and never runs here. -->
+    <PackageReference Include="Silk.NET.Windowing.Glfw" Version="2.23.0" />
+    <!-- Silk.NET's SDL window for Android is not used (MainActivity draws into its own SurfaceView): its libSDL2.so stays out of the APK. -->
+    <PackageReference Include="Silk.NET.Windowing.Sdl" Version="2.23.0" ExcludeAssets="all" />
+  </ItemGroup>
+
+  <!-- Patching/AndroidSystem implements MonoMod's platform interface, internal in Harmony's merged assembly. -->
+  <ItemGroup>
+    <PackageReference Include="Krafs.Publicizer" Version="2.3.0" PrivateAssets="all" />
+    <Publicize Include="0Harmony" />
+  </ItemGroup>
+
+  <!-- shaderc and OpenAL Soft for the phone, built by tools/scripts/build-native-android.sh (no package ships them for Android). -->
+  <PropertyGroup>
+    <MeitouAndroidRuntime>$(MSBuildThisFileDirectory)../../android-runtime/arm64-v8a/</MeitouAndroidRuntime>
+  </PropertyGroup>
+  <ItemGroup>
+    <AndroidNativeLibrary Include="$(MeitouAndroidRuntime)libshaderc_shared.so;$(MeitouAndroidRuntime)libopenal.so" Abi="arm64-v8a" />
+  </ItemGroup>
+  <Target Name="RequireAndroidRuntime" BeforeTargets="Build">
+    <Error Condition="!Exists('$(MeitouAndroidRuntime)libshaderc_shared.so') or !Exists('$(MeitouAndroidRuntime)libopenal.so')"
+           Text="android-runtime/arm64-v8a is missing shaderc or OpenAL: run tools/scripts/build-native-android.sh (docs/android.md)." />
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Meitou.Core\Meitou.Core.csproj" />
+    <ProjectReference Include="..\Meitou.Data\Meitou.Data.csproj" />
+    <ProjectReference Include="..\Meitou.Lua\Meitou.Lua.csproj" />
+    <ProjectReference Include="..\Meitou.Simulation\Meitou.Simulation.csproj" />
+  </ItemGroup>
+
+</Project>

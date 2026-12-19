@@ -141,9 +141,9 @@ sealed unsafe class TracedGrass : IDisposable
     /// </summary>
     readonly List<FoliageRenderer.RayGrassPatch> _patches = [];
 
+    /// <summary>
     /// The patches in this frame's scene, with their sprites and how far they still stand below the ground
     /// (<see cref="FoliageRenderer.RayGrassPatch.Sunk"/>).
-    /// The patches in this frame's scene, with their sprites.
     /// </summary>
     readonly List<(Entry Entry, uint Sprite, float Sunk, uint Coverage)> _shown = [];
 

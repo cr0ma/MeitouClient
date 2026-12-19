@@ -1353,6 +1353,7 @@ public sealed partial class UiHost
     /// </summary>
     readonly record struct NodeScope(UiRect Clip, bool Enabled, float Opacity, int Parent);
 
+    /// <summary>
     /// Lays out <paramref name="node"/> in <paramref name="parent"/>, clipped to <paramref name="clip"/>, into <paramref name="result"/> (a screen
     /// control's tree, by the overlay's rules).
     /// </summary>

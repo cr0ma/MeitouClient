@@ -2238,7 +2238,7 @@ sealed class DebugMenu(GameHost host)
     static string DebugCategoryColumns(string title, string value) => value.Length > 0 ? $"{title,-18} {value}" : title;
 
     /// <summary>
-    /// The pick & collision inspector's menu (Meitou only, docs/viewer.md "Pick & collision inspector"). The F10 debug menu's Tools row opens it; it
+    /// The pick &amp; collision inspector's menu (Meitou only, docs/viewer.md "Pick &amp; collision inspector"). The F10 debug menu's Tools row opens it; it
     /// works like the F10 menu: Up/Down pick a row, Enter or Space switch it, Esc or Enter on Close closes, and while it is open it takes every key.
     /// What was switched on stays on after it closes, so the camera can fly about with the hulls drawn. Its rows' labels.
     /// </summary>
