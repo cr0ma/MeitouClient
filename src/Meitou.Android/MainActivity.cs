@@ -44,8 +44,20 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         var view = new SurfaceView(this);
         view.Holder?.AddCallback(this);
         SetContentView(view);
+        UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
         StartGame();
+    }
+
+    /// <summary>
+    /// Meitou's data folder (settings, saves, logs) in the external files folder, where it can be reached over USB; set before anything reads it,
+    /// as the first read keeps it (<see cref="Meitou.Content.DataFolder.Root"/>).
+    /// </summary>
+    void UseDataFolder()
+    {
+        if (GetExternalFilesDir(null)?.AbsolutePath is not { } files) return;
+
+        Meitou.Content.DataFolder.Use(Path.Combine(files, "Meitou"));
     }
 
     /// <summary>

@@ -5,7 +5,7 @@ namespace Meitou.Android;
 
 /// <summary>
 /// The game itself on the phone (docs/android.md "Running the game"): Kenshi's files copied from a PC install into the app's external files
-/// folder, Meitou's data folder beside them, and the desktop's <c>Program.Run</c> on a thread of its own. For now the game runs without a GPU
+/// folder, Meitou's data folder beside them (<see cref="MainActivity"/> sets it), and the desktop's <c>Program.Run</c> on a thread of its own. For now the game runs without a GPU
 /// (<c>--no-gpu</c>): the simulation, its loading and the control channel, while the renderers wait for the texture work.
 /// </summary>
 sealed class AndroidGame
@@ -51,7 +51,6 @@ sealed class AndroidGame
     public void Start(string[] launchArguments)
     {
         Environment.SetEnvironmentVariable("KENSHI_PATH", InstallFolder);
-        Environment.SetEnvironmentVariable(DataFolder.EnvironmentVariable, Path.Combine(_files, "Meitou"));
         Directory.CreateDirectory(ControlFolder);
         string[] arguments = [.. launchArguments, "--no-gpu", "--new-game", "--control-dir", ControlFolder];
         var thread = new Thread(() => Run(arguments), StackBytes) { Name = "meitou-game", IsBackground = true };

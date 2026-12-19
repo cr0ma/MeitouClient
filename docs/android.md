@@ -43,6 +43,17 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 - **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4`, parsed by the desktop's `GameOptions` and
   `WorldOptions`.
 
+## Running the game
+
+`AndroidGame` starts the game when Kenshi's install is in the app's external files folder (`Android/data/<app id>/files/Kenshi`, with `data/`,
+`mods/`, `locale/` and the `.cfg` files copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
+saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--no-gpu --new-game` and the control
+channel in `files/control` ([agent playtest](agent-playtest.md), driven with `adb shell`). The renderers are not started yet.
+
+**Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
+at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
+a move order arrives and `quit` ends with exit code 0.
+
 ## Checks on the phone
 
 `PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to
