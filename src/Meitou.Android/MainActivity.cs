@@ -30,9 +30,13 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     /// </summary>
     AndroidWindow? _window;
     /// <summary>
-    /// The display drawing into <see cref="_window"/>; null without one.
+    /// The checks' display drawing into <see cref="_window"/>; null without one, or while the game draws there.
     /// </summary>
     AndroidDisplay? _display;
+    /// <summary>
+    /// The game, when Kenshi's files are on the phone; null otherwise.
+    /// </summary>
+    AndroidGame? _game;
 
     /// <summary>
     /// Shows the surface view and runs the checks that need no device.
@@ -46,7 +50,8 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         SetContentView(view);
         UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
-        StartGame();
+        FindGame();
+        if (_game is { DrawsToWindow: false }) _game.Start(LaunchArguments);
     }
 
     /// <summary>
@@ -61,25 +66,33 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     }
 
     /// <summary>
-    /// Starts the game when Kenshi's files have been copied to the phone (<see cref="AndroidGame.InstallFolder"/>).
+    /// The game, when Kenshi's files have been copied to the phone (<see cref="AndroidGame.InstallFolder"/>).
     /// </summary>
-    void StartGame()
+    void FindGame()
     {
         if (GetExternalFilesDir(null)?.AbsolutePath is not { } files) return;
 
         var game = new AndroidGame(files);
         _checks.Line(game.HasInstall, $"kenshi install {(game.HasInstall ? "found" : "missing")} at {game.InstallFolder}");
-        if (game.HasInstall) game.Start(LaunchArguments);
+        if (game.HasInstall) _game = game;
     }
 
     /// <summary>
-    /// A new surface: its native window and a display drawing into it.
+    /// A new surface: its native window, and the game drawing into it (started now, once there is a surface), else the checks' display.
     /// </summary>
     public void SurfaceCreated(ISurfaceHolder holder)
     {
         if (holder.Surface is not { } surface) return;
 
         _window = new AndroidWindow(surface);
+        if (_game is { DrawsToWindow: true, Started: false })
+        {
+            _game.Start(LaunchArguments, _window);
+            return;
+        }
+
+        if (_game is { DrawsToWindow: true }) return;
+
         _display = new AndroidDisplay(_window, _checks.StatusColour, DeviceReady);
         _display.Start();
     }
@@ -92,10 +105,17 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     }
 
     /// <summary>
-    /// The surface is going: the display stops (device and Vulkan surface gone) before its native window is released, as Android requires.
+    /// The surface is going: the display stops (device and Vulkan surface gone) before its native window is released, as Android requires. The
+    /// game cannot yet give its surface back and take a new one, so leaving it (to the background or the recent apps) ends the app.
     /// </summary>
     public void SurfaceDestroyed(ISurfaceHolder holder)
     {
+        if (_game is { DrawsToWindow: true, Started: true })
+        {
+            SaveReport();
+            Java.Lang.JavaSystem.Exit(0);
+        }
+
         _display?.Stop();
         _display = null;
         _window?.Dispose();

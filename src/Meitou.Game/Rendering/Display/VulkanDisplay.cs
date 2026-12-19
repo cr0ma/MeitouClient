@@ -7,6 +7,7 @@ using Meitou.Game.Rendering.Gpu.Shaders;
 using Meitou.Game.Rendering.Post;
 using Meitou.Game.Rendering.Upscalers;
 using Silk.NET.Core.Native;
+using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
 
@@ -72,6 +73,12 @@ public sealed unsafe class VulkanDisplay : IDisposable
     public static bool RayTracing { get; set; }
 
     /// <summary>
+    /// Set before creating a display without a window: a surface someone else owns to show the frames on (the Android app's view, docs/android.md);
+    /// null for a headless display.
+    /// </summary>
+    public static ExternalSurface? External { get; set; }
+
+    /// <summary>
     /// Set before creating the display: the GPU asked for (<see cref="VulkanDeviceOptions.Gpu"/>; <see cref="GpuChoice.Asked"/>).
     /// </summary>
     public static string? Gpu { get; set; }
@@ -114,11 +121,12 @@ public sealed unsafe class VulkanDisplay : IDisposable
             deviceOptions.ExtraComputeQueues += FfxSwapchain.WantedExtraQueues;
         }
         if (options is not null) Window = OpenWindow(options.Value, deviceOptions, hdr);
+        else if (External is { } external) UseExternalSurface(external, deviceOptions);
         Device = VulkanDevice.Create(deviceOptions);
         ReportDevice();
 
         Context = new GpuContext(Device);
-        if (options is not null)
+        if (options is not null || External is not null)
         {
             _presenter = CreatePresenter(vsync, hdr);
             ApplyFrameGeneration(hdr ? FrameGenerationMethod.Off : frameGeneration);
@@ -216,6 +224,15 @@ public sealed unsafe class VulkanDisplay : IDisposable
         }
 
         return (ngx, streamline);
+    }
+
+    /// <summary>
+    /// The external surface's instance extensions and surface factory added to <paramref name="deviceOptions"/>.
+    /// </summary>
+    static void UseExternalSurface(ExternalSurface external, VulkanDeviceOptions deviceOptions)
+    {
+        deviceOptions.InstanceExtensions = [.. external.InstanceExtensions, .. deviceOptions.InstanceExtensions ?? []];
+        deviceOptions.CreateSurface = external.Create;
     }
 
     /// <summary>
@@ -443,6 +460,11 @@ public sealed unsafe class VulkanDisplay : IDisposable
     #endregion
 
     #region Frames
+
+    /// <summary>
+    /// The external surface's size now (<see cref="External"/>); null without one.
+    /// </summary>
+    public Vector2D<int>? ExternalSize => _presenter is not null && Window is null ? External?.Size() : null;
 
     /// <summary>
     /// With a window: what the frame is drawn into (the window's framebuffer size), valid after <see cref="BeginFrame"/>; null when headless.

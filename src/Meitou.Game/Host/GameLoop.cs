@@ -891,10 +891,11 @@ sealed class GameLoop(GameHost host)
     // ---- the window and the pointer ----
 
     /// <summary>
-    /// The framebuffer's size: the window's, or the headless run's size.
+    /// The framebuffer's size: the window's, the external surface's (the Android app), or the headless run's size.
     /// </summary>
-    Vector2D<int> FramebufferSizeNow() => _window is null
-        ? new Vector2D<int>(host.WorldOptions.Width, host.WorldOptions.Height) : _window.FramebufferSize;
+    Vector2D<int> FramebufferSizeNow() => _window?.FramebufferSize
+        ?? _display.ExternalSize
+        ?? new Vector2D<int>(host.WorldOptions.Width, host.WorldOptions.Height);
 
     /// <summary>
     /// Whether the window is in full screen, borderless or exclusive.

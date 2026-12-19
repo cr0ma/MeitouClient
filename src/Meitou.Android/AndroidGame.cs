@@ -1,13 +1,15 @@
 using Meitou.Content;
 using Meitou.Game.Host;
+using Meitou.Game.Rendering.Display;
 using Meitou.Game.Rendering.Gpu;
+using Silk.NET.Maths;
 
 namespace Meitou.Android;
 
 /// <summary>
 /// The game itself on the phone (docs/android.md "Running the game"): Kenshi's files copied from a PC install into the app's external files
 /// folder, Meitou's data folder beside them (<see cref="MainActivity"/> sets it), and the desktop's <c>Program.Run</c> on a thread of its own.
-/// By default the game runs without a GPU (<c>--no-gpu</c>); <see cref="ArgumentsFile"/> picks another mode.
+/// By default the game draws into the app's window; <see cref="ArgumentsFile"/> picks another mode (<c>--no-gpu</c>: the simulation alone).
 /// </summary>
 sealed class AndroidGame
 {
@@ -37,15 +39,26 @@ sealed class AndroidGame
     public string ControlFolder => Path.Combine(_files, "control");
 
     /// <summary>
-    /// The game's arguments after the launch preset when <see cref="ArgumentsFile"/> is missing: no GPU, a new game.
+    /// The game's arguments after the launch preset when <see cref="ArgumentsFile"/> is missing: a new game, drawn into the app's window (no window
+    /// of the game's own, <c>--headless</c>, with the view's surface as <see cref="VulkanDisplay.External"/>).
     /// </summary>
-    static readonly string[] DefaultArguments = ["--no-gpu", "--new-game"];
+    static readonly string[] DefaultArguments = ["--headless", "--new-game"];
 
     /// <summary>
     /// <c>args.txt</c> in the external files folder: the game's arguments after the launch preset, one per line, in place of
     /// <see cref="DefaultArguments"/> (pushed over adb to try a mode, e.g. <c>--headless</c>, without a new APK).
     /// </summary>
     public string ArgumentsFile => Path.Combine(_files, "args.txt");
+
+    /// <summary>
+    /// The game draws into the app's window (not <c>--no-gpu</c>), so it starts once the view has a surface.
+    /// </summary>
+    public bool DrawsToWindow => !ModeArguments().Contains("--no-gpu");
+
+    /// <summary>
+    /// <see cref="Start"/> ran.
+    /// </summary>
+    public bool Started { get; private set; }
 
     /// <summary>
     /// Kenshi's files are there.
@@ -61,8 +74,15 @@ sealed class AndroidGame
     /// Starts the game on its own thread with <paramref name="launchArguments"/>, then <see cref="ArgumentsFile"/>'s or
     /// <see cref="DefaultArguments"/>, and the control channel.
     /// </summary>
-    public void Start(string[] launchArguments)
+    public void Start(string[] launchArguments) => Start(launchArguments, null);
+
+    /// <summary>
+    /// <see cref="Start(string[])"/>, drawing into <paramref name="window"/> when given (<see cref="DrawsToWindow"/>).
+    /// </summary>
+    public void Start(string[] launchArguments, AndroidWindow? window)
     {
+        Started = true;
+        if (window is not null) VulkanDisplay.External = Surface(window);
         Environment.SetEnvironmentVariable("KENSHI_PATH", InstallFolder);
         UseMaliRecording();
         Directory.CreateDirectory(ControlFolder);
@@ -71,6 +91,14 @@ sealed class AndroidGame
         var thread = new Thread(() => Run(arguments), StackBytes) { Name = "meitou-game", IsBackground = true };
         thread.Start();
     }
+
+    /// <summary>
+    /// <paramref name="window"/> as the display's surface: its instance extensions, its Vulkan surface and its size now.
+    /// </summary>
+    static ExternalSurface Surface(AndroidWindow window) => new(
+        AndroidWindow.InstanceExtensions,
+        instance => window.CreateSurface(Silk.NET.Vulkan.Vk.GetApi(), instance),
+        () => new Vector2D<int>(window.Width, window.Height));
 
     /// <summary>
     /// How the commands are recorded on the Pixel 9's Mali-G715 (driver 54.3.0, docs/android.md "Drawing"): every segment inline in the frame's
