@@ -24,9 +24,9 @@ public enum Etc2Layout
 }
 
 /// <summary>
-/// A small ETC2 / EAC encoder: RGBA8 texels to 4x4 blocks, for GPUs without BC formats (docs/android.md, "BC textures"). Colour uses the
-/// ETC1 modes only (two sub-blocks, each a base colour plus one of eight brightness tables); the single-channel blocks search all sixteen
-/// EAC tables. Block layouts are the Khronos Data Format Specification's (ETC2 chapter); pixels of a block are numbered down its columns.
+/// A small ETC2 / EAC encoder: RGBA8 texels to 4x4 blocks, for GPUs without BC formats (docs/android.md, "BC textures"). Colour uses ETC1's
+/// modes (two sub-blocks, each a base colour plus one of eight brightness tables) and, where it fits an opaque block closer, ETC2's planar
+/// mode (three corner colours blended across the block); the single-channel blocks search all sixteen EAC tables. Block layouts are the Khronos Data Format Specification's (ETC2 chapter); pixels of a block are numbered down its columns.
 /// </summary>
 public static class Etc2Encoder
 {
@@ -155,8 +155,10 @@ public static class Etc2Encoder
 
         bool opaque = transparent == 0;
         uint indices = 0;
-        int table0 = BestTable(texels, flip, 0, bases.Wide(0), transparent, !opaque, ref indices);
-        int table1 = BestTable(texels, flip, 1, bases.Wide(1), transparent, !opaque, ref indices);
+        long error = 0;
+        int table0 = BestTable(texels, flip, 0, bases.Wide(0), transparent, !opaque, ref indices, ref error);
+        int table1 = BestTable(texels, flip, 1, bases.Wide(1), transparent, !opaque, ref indices, ref error);
+        if (opaque && TryPlanar(texels, error, block)) return;
 
         bool modeBit = punchThrough ? opaque : bases.Differential;
         WriteColour(bases, table0, table1, modeBit, flip, indices, block);
@@ -235,21 +237,21 @@ public static class Etc2Encoder
     }
 
     /// <summary>
-    /// The two sub-blocks' base colours from their averages: five bits with a step where every channel's step fits -4..3, otherwise four
-    /// bits each where <paramref name="allowFourBit"/>, otherwise five bits pulled together until the step fits.
+    /// The two sub-blocks' base colours from their averages (<see cref="NearestHue"/>): five bits with a step where every channel's step
+    /// fits -4..3, otherwise four bits each where <paramref name="allowFourBit"/>, otherwise five bits pulled together until the step fits.
     /// </summary>
     static void Quantise(ReadOnlySpan<int> sums, bool flip, bool allowFourBit, ref Bases bases)
     {
         Span<int> average = stackalloc int[6];
         Averages(sums, flip, average);
+        NearestHue(average[..3], 31, bases.Values[..3]);
+        NearestHue(average[3..], 31, bases.Values.Slice(3, 3));
 
         bool fits = true;
         for (int c = 0; c < 3; c++)
         {
-            int first = (average[c] * 31 + 127) / 255, second = (average[3 + c] * 31 + 127) / 255;
-            bases.Values[c] = first;
-            bases.Values[3 + c] = second - first;
-            fits &= second - first is >= -4 and <= 3;
+            bases.Values[3 + c] -= bases.Values[c];
+            fits &= bases.Values[3 + c] is >= -4 and <= 3;
         }
 
         bases.Differential = fits || !allowFourBit;
@@ -284,8 +286,40 @@ public static class Etc2Encoder
     /// </summary>
     static void FourBit(ReadOnlySpan<int> average, Span<int> values)
     {
-        for (int i = 0; i < 6; i++) values[i] = (average[i] * 15 + 127) / 255;
+        NearestHue(average[..3], 15, values[..3]);
+        NearestHue(average[3..], 15, values.Slice(3, 3));
     }
+
+    /// <summary>
+    /// <paramref name="average"/> stored in 0..<paramref name="top"/> a channel (31 or 15), each channel rounded down or up so that what
+    /// is left over is as near as it can be the same on all three: a brightness table moves every channel alike, so it makes up a common
+    /// remainder and leaves an uneven one as a tint over the whole sub-block.
+    /// </summary>
+    static void NearestHue(ReadOnlySpan<int> average, int top, Span<int> stored)
+    {
+        Span<int> left = stackalloc int[3];
+        float bestScore = float.MaxValue;
+        for (int ups = 0; ups < 8; ups++)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                int level = Math.Min(average[c] * top / 255 + (ups >> c & 1), top);
+                left[c] = average[c] - (top == 31 ? level << 3 | level >> 2 : level * 17);
+            }
+
+            float common = (left[0] + left[1] + left[2]) / 3f;
+            float score = 3 * (Square(left[0] - common) + Square(left[1] - common) + Square(left[2] - common)) + common * common;
+            if (score >= bestScore) continue;
+
+            bestScore = score;
+            for (int c = 0; c < 3; c++) stored[c] = Math.Min(average[c] * top / 255 + (ups >> c & 1), top);
+        }
+    }
+
+    /// <summary>
+    /// <paramref name="value"/> squared.
+    /// </summary>
+    static float Square(float value) => value * value;
 
     /// <summary>
     /// Moves both five-bit colours towards each other, channel by channel, until the step from the first to the second is within -4..3.
@@ -318,11 +352,12 @@ public static class Etc2Encoder
 
     /// <summary>
     /// The brightness table that fits sub-block <paramref name="part"/> best around <paramref name="colour"/>, its pixel indices put into
-    /// <paramref name="indices"/> (high bits in the upper half, low bits in the lower). With <paramref name="zeroSmallStep"/> (a
+    /// <paramref name="indices"/> (high bits in the upper half, low bits in the lower) and its squared error added to
+    /// <paramref name="error"/>. With <paramref name="zeroSmallStep"/> (a
     /// one-bit-alpha block with a transparent texel) the small step is 0 and transparent texels take <see cref="TransparentIndex"/>.
     /// </summary>
     static int BestTable(ReadOnlySpan<byte> texels, bool flip, int part, ReadOnlySpan<int> colour, int transparent, bool zeroSmallStep,
-        ref uint indices)
+        ref uint indices, ref long error)
     {
         int best = 0;
         long bestError = long.MaxValue;
@@ -330,13 +365,14 @@ public static class Etc2Encoder
         for (int table = 0; table < 8; table++)
         {
             int small = zeroSmallStep ? 0 : Steps[table * 2], large = Steps[table * 2 + 1];
-            long error = FitTable(texels, flip, part, colour, transparent, small, large, bestError, out uint tableIndices);
-            if (error >= bestError) continue;
+            long tableError = FitTable(texels, flip, part, colour, transparent, small, large, bestError, out uint tableIndices);
+            if (tableError >= bestError) continue;
 
-            (best, bestError, bestIndices) = (table, error, tableIndices);
+            (best, bestError, bestIndices) = (table, tableError, tableIndices);
         }
 
         indices |= bestIndices;
+        error += bestError;
         return best;
     }
 
@@ -402,6 +438,122 @@ public static class Etc2Encoder
 
         block[3] = (byte)(table0 << 5 | table1 << 2 | (modeBit ? 2 : 0) | (flip ? 1 : 0));
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(block[4..], indices);
+    }
+
+    #endregion
+
+    #region Planar blocks
+
+    /// <summary>
+    /// Writes the block in planar mode where that leaves less squared error than <paramref name="limit"/>: the colours at the block's
+    /// origin and one block right and below it (red and blue six bits, green seven), every texel blended between them.
+    /// </summary>
+    static bool TryPlanar(ReadOnlySpan<byte> texels, long limit, Span<byte> block)
+    {
+        Span<int> corners = stackalloc int[9];
+        for (int c = 0; c < 3; c++) FitPlane(texels, c, corners);
+
+        if (PlaneError(texels, corners, limit) >= limit) return false;
+
+        WritePlanar(corners, block);
+        return true;
+    }
+
+    /// <summary>
+    /// The least-squares plane through one channel of the texels, as the stored origin, right and lower corner values (at
+    /// <paramref name="channel"/>, +3 and +6 of <paramref name="corners"/>).
+    /// </summary>
+    static void FitPlane(ReadOnlySpan<byte> texels, int channel, Span<int> corners)
+    {
+        float sum = 0, across = 0, down = 0;
+        for (int i = 0; i < 16; i++)
+        {
+            int value = texels[i * 4 + channel];
+            sum += value;
+            across += ((i & 3) - 1.5f) * value;
+            down += ((i >> 2) - 1.5f) * value;
+        }
+
+        // Sixteen texels at -1.5, -0.5, 0.5, 1.5 along each axis: the squared distances sum to 20.
+        float slopeAcross = across / 20, slopeDown = down / 20, origin = sum / 16 - 1.5f * (slopeAcross + slopeDown);
+        int top = channel == 1 ? 127 : 63;
+        corners[channel] = Stored(origin, top);
+        corners[3 + channel] = Stored(origin + 4 * slopeAcross, top);
+        corners[6 + channel] = Stored(origin + 4 * slopeDown, top);
+    }
+
+    /// <summary>
+    /// An eight-bit <paramref name="value"/> as the nearest of 0..<paramref name="top"/>.
+    /// </summary>
+    static int Stored(float value, int top) => (int)MathF.Round(Math.Clamp(value, 0, 255) * top / 255);
+
+    /// <summary>
+    /// The squared error of the texels against the plane the decoder draws from <paramref name="corners"/>. Stops early once past
+    /// <paramref name="limit"/>.
+    /// </summary>
+    static long PlaneError(ReadOnlySpan<byte> texels, ReadOnlySpan<int> corners, long limit)
+    {
+        long error = 0;
+        for (int c = 0; c < 3 && error < limit; c++)
+        {
+            int origin = WidePlanar(corners[c], c), right = WidePlanar(corners[3 + c], c), below = WidePlanar(corners[6 + c], c);
+            for (int i = 0; i < 16; i++)
+            {
+                int value = Math.Clamp(((i & 3) * (right - origin) + (i >> 2) * (below - origin) + 4 * origin + 2) >> 2, 0, 255);
+                error += (value - texels[i * 4 + c]) * (value - texels[i * 4 + c]);
+            }
+        }
+
+        return error;
+    }
+
+    /// <summary>
+    /// The eight-bit value the decoder makes of a stored planar value of <paramref name="channel"/> (bit replication from six or seven bits).
+    /// </summary>
+    static int WidePlanar(int stored, int channel) => channel == 1 ? stored << 1 | stored >> 6 : stored << 2 | stored >> 4;
+
+    /// <summary>
+    /// Packs a planar block. The mode is the differential layout whose blue byte reads as a base plus step outside 0..31 while red's and
+    /// green's stay inside, so the three bytes' spare bits are set to make that so.
+    /// </summary>
+    static void WritePlanar(ReadOnlySpan<int> c, Span<byte> block)
+    {
+        block[0] = InRange((byte)(c[0] << 1 | c[1] >> 6), 0x80);
+        block[1] = InRange((byte)((c[1] & 0x3F) << 1 | c[2] >> 5), 0x80);
+        block[2] = OutOfRange((byte)(c[2] & 0x18 | c[2] >> 1 & 3));
+        block[3] = (byte)((c[2] & 1) << 7 | c[3] >> 1 << 2 | 2 | c[3] & 1);
+        block[4] = (byte)(c[4] << 1 | c[5] >> 5);
+        block[5] = (byte)((c[5] & 0x1F) << 3 | c[6] >> 3);
+        block[6] = (byte)((c[6] & 7) << 5 | c[7] >> 2);
+        block[7] = (byte)((c[7] & 3) << 6 | c[8]);
+    }
+
+    /// <summary>
+    /// Whether a colour byte read as five bits plus a signed three-bit step leaves 0..31.
+    /// </summary>
+    static bool Overflows(byte colour)
+    {
+        int sum = (colour >> 3) + ((colour & 7) >= 4 ? (colour & 7) - 8 : colour & 7);
+        return sum is < 0 or > 31;
+    }
+
+    /// <summary>
+    /// <paramref name="colour"/> with its spare bit (<paramref name="spare"/>) set where it would otherwise overflow.
+    /// </summary>
+    static byte InRange(byte colour, byte spare) => Overflows(colour) ? (byte)(colour | spare) : colour;
+
+    /// <summary>
+    /// The planar blue byte with its four spare bits (the top three and bit 2) set so that it overflows.
+    /// </summary>
+    static byte OutOfRange(byte colour)
+    {
+        for (int spare = 0; spare < 16; spare++)
+        {
+            byte candidate = (byte)(colour | (spare & 7) << 5 | (spare & 8) >> 1);
+            if (Overflows(candidate)) return candidate;
+        }
+
+        throw new InvalidOperationException("no planar blue byte overflows");
     }
 
     #endregion

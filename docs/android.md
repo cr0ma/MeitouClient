@@ -168,8 +168,8 @@ Each **Verified** by the Android build and the code named, or on the phone above
   The uploaders recode each block upload on the CPU first (`BlockDecoding.Write`, `BlockRecoding`: decoded, then `Etc2Encoder`, a block row
   per worker for large regions), so every renderer's stored-block path works unchanged. `BlockRecodeCache` keeps the recoded blocks in
   `etc2-blocks.bin` under the cache root, keyed by a hash of the source blocks, their format and the region's size: an upload is encoded
-  once, whatever file or mod it comes from, and `--no-load-cache` turns the file off. `Etc2Encoder` writes ETC1's two-sub-block modes only
-  (no T, H or planar blocks). With neither feature (`DecodesBlocks`) the textures are RGBA8, at 4-8 times the memory.
+  once, whatever file or mod it comes from, and `--no-load-cache` turns the file off. `Etc2Encoder` writes ETC1's two-sub-block modes and
+  ETC2's planar mode (no T or H blocks). With neither feature (`DecodesBlocks`) the textures are RGBA8, at 4-8 times the memory.
 - **Command line.** Thirteen places read `Environment.GetCommandLineArgs()` (e.g. `GameLoop.CreateSettingsPanel` for `--low-end`), which
   holds no game arguments in an Android app.
 - **Desktop-only code** compiles but must not run: the GLFW window (`VulkanDisplay.OpenWindow`), the console's stdin control channel

@@ -13,9 +13,10 @@ namespace Meitou.Game.Rendering.Gpu;
 sealed class BlockRecodeCache : IDisposable
 {
     /// <summary>
-    /// The file's first bytes: its name and layout version.
+    /// The file's first bytes: its name and a version, raised with any change to the record layout or to what <see cref="BlockRecoding"/>
+    /// encodes, so blocks of an older encoder are dropped.
     /// </summary>
-    static ReadOnlySpan<byte> Magic => "MEIETC2\u0001"u8;
+    static ReadOnlySpan<byte> Magic => "MEIETC2\u0002"u8;
 
     /// <summary>
     /// Bytes of a record before its blocks: the key and the length.
