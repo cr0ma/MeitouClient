@@ -90,15 +90,21 @@ sealed class GameLog : TextWriter
     public DateTime? PreviousStart { get; private init; }
 
     /// <summary>
+    /// Where the logs are: beside the executable, or on Android, where the app's folder cannot be reached from outside, in the data folder
+    /// (docs/android.md).
+    /// </summary>
+    static string Folder => OperatingSystem.IsAndroid() ? Meitou.Content.DataFolder.Root : AppContext.BaseDirectory;
+
+    /// <summary>
     /// The log of this run, or null when it cannot be opened (another game has it, or the folder is read-only): log.txt, or another log
-    /// (<paramref name="name"/>, a path relative to the executable's folder, its folder made when missing: log_actions.txt) kept the same way.
+    /// (<paramref name="name"/>, a path relative to <see cref="Folder"/>, its folder made when missing: log_actions.txt) kept the same way.
     /// When <paramref name="header"/> is false (reopening the same run's log after a failed relaunch), it appends without writing a new run header.
     /// </summary>
     public static GameLog? Open(string name = "log.txt", bool header = true)
     {
         try
         {
-            string path = Path.Combine(AppContext.BaseDirectory, name);
+            string path = Path.Combine(Folder, name);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var file = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.Read);
             DateTime? previousStart = null;

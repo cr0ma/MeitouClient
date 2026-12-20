@@ -1,3 +1,4 @@
+using Meitou.Data.Textures;
 using Meitou.Game.Rendering.Frame;
 using Meitou.Game.Rendering.Gpu.Shaders;
 using Silk.NET.Vulkan;
@@ -57,6 +58,45 @@ public static class GlConventions
         GlEnum.CompressedRedRgtc1 => Format.BC4UnormBlock,
         GlEnum.CompressedRgRgtc2 => Format.BC5UnormBlock,
         (GlEnum)InternalFormat.CompressedRgbaBptcUnorm => Format.BC7UnormBlock,
+        _ => throw new NotSupportedException($"texture format {f}"),
+    };
+
+    /// <summary>
+    /// The block format of a block-compressed GL internal format, or null for any other.
+    /// </summary>
+    public static DdsFormat? BlockFormat(InternalFormat f) => f switch
+    {
+        InternalFormat.CompressedRgbS3TcDxt1Ext or InternalFormat.CompressedRgbaS3TcDxt1Ext => DdsFormat.Bc1,
+        InternalFormat.CompressedRgbaS3TcDxt3Ext => DdsFormat.Bc2,
+        InternalFormat.CompressedRgbaS3TcDxt5Ext => DdsFormat.Bc3,
+        InternalFormat.CompressedRedRgtc1 => DdsFormat.Bc4,
+        InternalFormat.CompressedRgRgtc2 => DdsFormat.Bc5,
+        InternalFormat.CompressedRgbaBptcUnorm => DdsFormat.Bc7,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The ETC2 / EAC layout with the block size and channels of a block-compressed GL internal format, or null for any other: BC1 as RGB
+    /// with one-bit alpha, BC4 and BC5 as R11 and RG11, the rest as RGBA.
+    /// </summary>
+    public static Etc2Layout? Etc2Layout(InternalFormat f) => BlockFormat(f) switch
+    {
+        null => null,
+        DdsFormat.Bc1 => Data.Textures.Etc2Layout.RgbA1,
+        DdsFormat.Bc4 => Data.Textures.Etc2Layout.R11,
+        DdsFormat.Bc5 => Data.Textures.Etc2Layout.Rg11,
+        _ => Data.Textures.Etc2Layout.Rgba8,
+    };
+
+    /// <summary>
+    /// The Vulkan format of <see cref="Etc2Layout(InternalFormat)"/> for a block-compressed GL internal format.
+    /// </summary>
+    public static Format Etc2Format(InternalFormat f) => Etc2Layout(f) switch
+    {
+        Data.Textures.Etc2Layout.RgbA1 => Format.Etc2R8G8B8A1UnormBlock,
+        Data.Textures.Etc2Layout.Rgba8 => Format.Etc2R8G8B8A8UnormBlock,
+        Data.Textures.Etc2Layout.R11 => Format.EacR11UnormBlock,
+        Data.Textures.Etc2Layout.Rg11 => Format.EacR11G11UnormBlock,
         _ => throw new NotSupportedException($"texture format {f}"),
     };
 

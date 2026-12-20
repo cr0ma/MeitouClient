@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The renderers need Vulkan 1.3 (dynamic rendering, synchronization2, timeline semaphores: VulkanDevice.Unusable). -->
+  <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true" />
+  <uses-feature android:name="android.hardware.vulkan.level" android:version="1" android:required="false" />
+  <application android:label="MeitouClient" android:icon="@mipmap/appicon" android:largeHeap="true" android:hasFragileUserData="true" />
+</manifest>

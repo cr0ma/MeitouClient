@@ -345,8 +345,10 @@ sealed class SceneTransitions(GameHost host)
         if (!sceneReady)
         {
             // Once the content was ready, a few things coming into range (the title's drifting camera, a part resolved the next frame) pause the run:
-            // restarting it held the cover up to a second more each time. A long frame restarts it, as when ready.
-            if (!_warmContentReady || seconds >= SmoothFrame) SmoothSeconds = ReadySeconds = 0;
+            // restarting it held the cover up to a second more each time. A long frame restarts the smooth run, as when ready, but not the
+            // seconds of ready content: on a machine whose every frame is long (0.6-0.8 s on an Adreno 613) they never reached WarmLimit.
+            if (!_warmContentReady) SmoothSeconds = ReadySeconds = 0;
+            else if (seconds >= SmoothFrame) SmoothSeconds = 0;
             if (_warmSeconds >= _nextWarmReport) ReportPreparing(populationReady, charactersReady);
             return;
         }

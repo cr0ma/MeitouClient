@@ -958,7 +958,7 @@ public sealed unsafe class CommandList : IGpuCommandList
     /// </summary>
     public void Timestamp(IGpuTimestamps arena, in QuerySlot slot, GpuStage stage = GpuStage.All)
     {
-        if (!slot.IsValid || arena is not QueryArena pools) return;
+        if (!slot.IsValid || arena is not QueryArena pools || !Recording.Timestamps) return;
 
         // A timestamp names one stage: a single shader stage as itself, any combination (GpuStage.All, the default) as all commands.
         var vkStage = stage switch
@@ -976,7 +976,8 @@ public sealed unsafe class CommandList : IGpuCommandList
     /// </summary>
     public void Timestamp(QueryArena arena, in QuerySlot slot, PipelineStageFlags2 stage)
     {
-        if (!slot.IsValid) return;
+        if (!slot.IsValid || !Recording.Timestamps) return;
+
         _vk.CmdWriteTimestamp2(Handle, stage, arena.Pool(in slot), slot.Index);
     }
 

@@ -411,6 +411,7 @@ sealed class ModRegistry
     /// The player interface the mods' <see cref="ModInterface"/>s act on (docs/modding.md "Interface actions").
     /// </summary>
     public ModInterfaceHub Interface { get; } = new();
+    /// <summary>
     /// Every mod's placement rules, in load order.
     /// </summary>
     public List<ModPlacementRule> PlacementRules { get; } = [];

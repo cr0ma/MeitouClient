@@ -891,10 +891,11 @@ sealed class GameLoop(GameHost host)
     // ---- the window and the pointer ----
 
     /// <summary>
-    /// The framebuffer's size: the window's, or the headless run's size.
+    /// The framebuffer's size: the window's, the external surface's (the Android app), or the headless run's size.
     /// </summary>
-    Vector2D<int> FramebufferSizeNow() => _window is null
-        ? new Vector2D<int>(host.WorldOptions.Width, host.WorldOptions.Height) : _window.FramebufferSize;
+    Vector2D<int> FramebufferSizeNow() => _window?.FramebufferSize
+        ?? _display.ExternalSize
+        ?? new Vector2D<int>(host.WorldOptions.Width, host.WorldOptions.Height);
 
     /// <summary>
     /// Whether the window is in full screen, borderless or exclusive.
@@ -1323,28 +1324,33 @@ sealed class GameLoop(GameHost host)
         };
         mouse.MouseUp += (m, b) => PointerUp(KeyMap.Map(b), Pixels(_orbitAnchor ?? m.Position));
         mouse.MouseMove += OnMouseMove;
-        mouse.Scroll += (m, wheel) =>
-        {
-            if (host.Transitions.Covered || PanelLive() && _panel?.Scroll(wheel.Y) == true) return;
-            if (_photo.Active)
-            {
-                // Over the panel the wheel steps the setting under it; over the picture it zooms, or sets the fly speed with Alt.
-                if (!_photo.Panel.Wheel(Pixels(_orbitAnchor ?? m.Position), wheel.Y))
-                    _photo.Wheel(wheel.Y, Held(SilkKey.AltLeft, SilkKey.AltRight));
-                return;
-            }
+        mouse.Scroll += (m, wheel) => Wheel(Pixels(_orbitAnchor ?? m.Position), wheel.Y);
+    }
 
-            var at = Pixels(_orbitAnchor ?? m.Position);
-            // The debug menu takes the wheel over its panel while it is open; elsewhere the wheel zooms the camera as usual.
-            if (PanelLive() && _overlay is not null && host.DebugMenu.DebugMenuOpen && host.DebugMenu.DebugMenuContains(at))
-            {
-                host.DebugMenu.Scroll(wheel.Y);
-                return;
-            }
-            if (PanelLive() && !host.Config.SandboxPanelCollapsed && host.Sandbox.SandboxPicker?.Scroll(wheel.Y) == true) return;
-            if (!_cinema.Contains(at) && !host.Player.UiScroll(at, wheel.Y) && !(PanelLive() && host.Player.ContainsUi(at)))
-                host.Session.Input.AddWheel(wheel.Y);
-        };
+    /// <summary>
+    /// The wheel turned by <paramref name="notches"/> with the pointer at <paramref name="at"/>, shared by the window's events and the touch
+    /// screen's pinch: the panel, photo mode, the debug menu or the interface under the pointer takes it, else the camera zooms.
+    /// </summary>
+    void Wheel(Vector2 at, float notches)
+    {
+        if (host.Transitions.Covered || PanelLive() && _panel?.Scroll(notches) == true) return;
+        if (_photo.Active)
+        {
+            // Over the panel the wheel steps the setting under it; over the picture it zooms, or sets the fly speed with Alt.
+            if (!_photo.Panel.Wheel(at, notches))
+                _photo.Wheel(notches, Held(SilkKey.AltLeft, SilkKey.AltRight));
+            return;
+        }
+
+        // The debug menu takes the wheel over its panel while it is open; elsewhere the wheel zooms the camera as usual.
+        if (PanelLive() && _overlay is not null && host.DebugMenu.DebugMenuOpen && host.DebugMenu.DebugMenuContains(at))
+        {
+            host.DebugMenu.Scroll(notches);
+            return;
+        }
+        if (PanelLive() && !host.Config.SandboxPanelCollapsed && host.Sandbox.SandboxPicker?.Scroll(notches) == true) return;
+        if (!_cinema.Contains(at) && !host.Player.UiScroll(at, notches) && !(PanelLive() && host.Player.ContainsUi(at)))
+            host.Session.Input.AddWheel(notches);
     }
 
     /// <summary>
@@ -1653,7 +1659,9 @@ sealed class GameLoop(GameHost host)
         host.CameraSync.UpdateLoadingPause();
 
         // TICKS HAPPEN HERE!
-        if (!host.Transitions.Covered) host.Session.Advance(frameDt);   // loading and arrival preserve the loaded world's exact time
+        // Nor while the display's surface is with its owner (a phone's app in the background): a game of one's own waits, a server's goes on.
+        bool waits = host.Transitions.Covered || _display.ExternalSurfaceAway && host.Replica is null;
+        if (!waits) host.Session.Advance(frameDt);   // loading and arrival preserve the loaded world's exact time
 
         host.Duel.DuelHoldClock();
         double advanceMs = Stopwatch.GetElapsedTime(a0).TotalMilliseconds;
@@ -1774,6 +1782,7 @@ sealed class GameLoop(GameHost host)
         FeedHeadlessMouse();
         host.DevConsoleHost.PumpPendingSay();
         StepControlPointer();
+        StepTouch();
         // Rotation over on Linux: the pointer is let go where it was locked, in the cursor mode it had before, and before its position is read
         // (still locked, GLFW reports its virtual position, and the pointer was drawn there for a frame). The next move starts afresh.
         if (_orbitAnchor is not null && !host.Input.MouseLook())
@@ -1845,9 +1854,7 @@ sealed class GameLoop(GameHost host)
         switch (kind)
         {
             case 'm':
-                if (_headless) host.DevConsoleHost.HeadlessMouse = at;
-                host.Session.Input.SetMousePosition(at.X, at.Y);
-                if (!host.Transitions.Covered && !(PanelLive() && _panel?.MouseMove(at) == true) && !_cinema.MouseMove(at)) host.Player.MouseMove(at);
+                MovePointerTo(at);
                 break;
             case 'd':
                 if (!host.Transitions.Covered) PointerDown(KeyMap.Map(right ? SilkButton.Right : SilkButton.Left), at);
@@ -1856,6 +1863,89 @@ sealed class GameLoop(GameHost host)
                 if (!host.Transitions.Covered) PointerUp(KeyMap.Map(right ? SilkButton.Right : SilkButton.Left), at);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Puts the pointer at <paramref name="at"/> without a window's mouse (the control channel's <c>click</c>, a touch): hover follows it.
+    /// </summary>
+    void MovePointerTo(Vector2 at)
+    {
+        if (_headless) host.DevConsoleHost.HeadlessMouse = at;
+        host.Session.Input.SetMousePosition(at.X, at.Y);
+        if (!host.Transitions.Covered && !(PanelLive() && _panel?.MouseMove(at) == true) && !_cinema.MouseMove(at)) host.Player.MouseMove(at);
+    }
+
+    /// <summary>
+    /// Plays the touch screen's steps (<see cref="TouchFeed"/>) since the last frame, in order; a press or release waits for the frame after a
+    /// move, so hover has followed the pointer as before a mouse's click, and is the last step of its frame.
+    /// </summary>
+    void StepTouch()
+    {
+        bool moved = false;
+        while (TouchFeed.TryPeek(out var step))
+        {
+            bool button = step.Kind is TouchStepKind.Press or TouchStepKind.Release;
+            if (button && moved) return;
+
+            TouchFeed.Drop();
+            PlayTouch(step);
+            if (button) return;
+
+            moved |= step.Kind == TouchStepKind.Move;
+        }
+    }
+
+    /// <summary>
+    /// One touch step through the path a mouse's event takes; under a loading screen a press skips the splash.
+    /// </summary>
+    void PlayTouch(TouchStep step)
+    {
+        switch (step.Kind)
+        {
+            case TouchStepKind.Move:
+                MovePointerTo(step.At);
+                break;
+            case TouchStepKind.Press when host.Transitions.Covered:
+                host.Loader.Screen?.SkipSplash();
+                break;
+            case TouchStepKind.Press:
+                PointerDown(step.Button, step.At);
+                break;
+            case TouchStepKind.Release:
+                if (!host.Transitions.Covered) PointerUp(step.Button, step.At);
+                break;
+            case TouchStepKind.Wheel:
+                Wheel(step.At, step.Amount.X);
+                break;
+            case TouchStepKind.Pan:
+            case TouchStepKind.Turn:
+                MoveCameraByTouch(step);
+                break;
+            case TouchStepKind.Back:
+                if (!host.Transitions.Covered) host.Player.UiKey(EngineKey.Escape);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A two-finger drag or twist on the strategy camera: the ground point under the fingers stays under them (a pixel is the world length it
+    /// covers at the pivot's distance), or the view turns; not under a loading screen, a modal window or the free camera.
+    /// </summary>
+    void MoveCameraByTouch(TouchStep step)
+    {
+        var rig = host.Session.Camera;
+        if (host.Transitions.Covered || host.Player.ModalOpen || rig.IsFree) return;
+
+        if (step.Kind == TouchStepKind.Turn)
+        {
+            rig.Strategy.Rotate(step.Amount.X);
+            return;
+        }
+
+        float perPixel = 2 * rig.Strategy.Distance * MathF.Tan(Data.World.KenshiCamera.FieldOfView / 2) / Math.Max(FramebufferSizeNow().Y, 1);
+        // Up the screen the ground lies at the pitch's slant: a pixel covers more of it than across.
+        float slant = MathF.Max(MathF.Sin(rig.Strategy.Pitch), 0.2f);
+        rig.Strategy.Move(step.Amount.Y * perPixel / slant, -step.Amount.X * perPixel);
     }
 
     /// <summary>

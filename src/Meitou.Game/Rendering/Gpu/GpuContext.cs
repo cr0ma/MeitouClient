@@ -517,7 +517,7 @@ public sealed unsafe partial class GpuContext : IDisposable, IGpuContext
     /// <summary>
     /// The Vulkan image create info of a texture description: a 2D optimal-tiling image (six layers per cube), its usage from the description's uses.
     /// </summary>
-    static ImageCreateInfo ImageInfo(TextureDesc desc)
+    ImageCreateInfo ImageInfo(TextureDesc desc)
     {
         var usage = (ImageUsageFlags)0;
         if (desc.Use.HasFlag(TextureUse.Sampled)) usage |= ImageUsageFlags.SampledBit;
@@ -532,7 +532,7 @@ public sealed unsafe partial class GpuContext : IDisposable, IGpuContext
         {
             SType = StructureType.ImageCreateInfo,
             ImageType = ImageType.Type2D,
-            Format = GlConventions.VkFormat(desc.Format),
+            Format = Device.StoredFormat(desc.Format),
             Extent = new Extent3D((uint)desc.Width, (uint)desc.Height, 1),
             MipLevels = (uint)desc.Levels,
             ArrayLayers = (uint)layers,

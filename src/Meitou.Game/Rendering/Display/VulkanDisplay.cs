@@ -7,6 +7,7 @@ using Meitou.Game.Rendering.Gpu.Shaders;
 using Meitou.Game.Rendering.Post;
 using Meitou.Game.Rendering.Upscalers;
 using Silk.NET.Core.Native;
+using Silk.NET.Maths;
 using Silk.NET.Vulkan;
 using Silk.NET.Windowing;
 
@@ -72,6 +73,12 @@ public sealed unsafe class VulkanDisplay : IDisposable
     public static bool RayTracing { get; set; }
 
     /// <summary>
+    /// Set before creating a display without a window: a surface someone else owns to show the frames on (the Android app's view, docs/android.md);
+    /// null for a headless display.
+    /// </summary>
+    public static ExternalSurface? External { get; set; }
+
+    /// <summary>
     /// Set before creating the display: the GPU asked for (<see cref="VulkanDeviceOptions.Gpu"/>; <see cref="GpuChoice.Asked"/>).
     /// </summary>
     public static string? Gpu { get; set; }
@@ -114,12 +121,14 @@ public sealed unsafe class VulkanDisplay : IDisposable
             deviceOptions.ExtraComputeQueues += FfxSwapchain.WantedExtraQueues;
         }
         if (options is not null) Window = OpenWindow(options.Value, deviceOptions, hdr);
+        else if (External is { } external) UseExternalSurface(external, deviceOptions);
         Device = VulkanDevice.Create(deviceOptions);
         ReportDevice();
 
         Context = new GpuContext(Device);
-        if (options is not null)
+        if (options is not null || External is not null)
         {
+            if (options is null) ExternalSurfaceGate.Hold();
             _presenter = CreatePresenter(vsync, hdr);
             ApplyFrameGeneration(hdr ? FrameGenerationMethod.Off : frameGeneration);
         }
@@ -216,6 +225,15 @@ public sealed unsafe class VulkanDisplay : IDisposable
         }
 
         return (ngx, streamline);
+    }
+
+    /// <summary>
+    /// The external surface's instance extensions and surface factory added to <paramref name="deviceOptions"/>.
+    /// </summary>
+    static void UseExternalSurface(ExternalSurface external, VulkanDeviceOptions deviceOptions)
+    {
+        deviceOptions.InstanceExtensions = [.. external.InstanceExtensions, .. deviceOptions.InstanceExtensions ?? []];
+        deviceOptions.CreateSurface = external.Create;
     }
 
     /// <summary>
@@ -445,6 +463,30 @@ public sealed unsafe class VulkanDisplay : IDisposable
     #region Frames
 
     /// <summary>
+    /// The external surface's size when the display last held it (its owner's size is not asked while it is away).
+    /// </summary>
+    Vector2D<int> _externalSize;
+
+    /// <summary>
+    /// How long a frame waits when the external surface is away, milliseconds.
+    /// </summary>
+    const int SurfaceAwayWaitMs = 100;
+
+    /// <summary>
+    /// The external surface's size now (<see cref="External"/>), or its last while its owner has it back; null without one.
+    /// </summary>
+    public Vector2D<int>? ExternalSize
+    {
+        get
+        {
+            if (_presenter is null || Window is not null || External is not { } external) return null;
+
+            if (Device.HasSurface) _externalSize = external.Size();
+            return _externalSize;
+        }
+    }
+
+    /// <summary>
     /// With a window: what the frame is drawn into (the window's framebuffer size), valid after <see cref="BeginFrame"/>; null when headless.
     /// </summary>
     public GpuTexture? Backbuffer => _presenter?.Backbuffer;
@@ -504,7 +546,42 @@ public sealed unsafe class VulkanDisplay : IDisposable
     {
         Streamline?.Marker(PclMarker.SimulationEnd);
         Streamline?.Marker(PclMarker.RenderSubmitStart);
+        if (!FollowExternalSurface()) return false;
+
         return _presenter?.BeginFrame(width, height) ?? width > 0 && height > 0;
+    }
+
+    /// <summary>
+    /// The external surface is with its owner (<see cref="ExternalSurfaceGate"/>): nothing is shown until the next one is given.
+    /// </summary>
+    public bool ExternalSurfaceAway => _presenter is not null && Window is null && !Device.HasSurface;
+
+    /// <summary>
+    /// Follows the external surface's owner (<see cref="ExternalSurfaceGate"/>): gives the surface back when it is going (the swapchain first)
+    /// and takes the next one given. False while there is none to show a frame on; the wait then keeps the loop from spinning.
+    /// </summary>
+    bool FollowExternalSurface()
+    {
+        if (_presenter is null || Window is not null) return true;
+
+        if (ExternalSurfaceGate.Away && Device.HasSurface)
+        {
+            _presenter.DropSwapchain();
+            Device.ReplaceSurface(default);
+            ExternalSurfaceGate.Release();
+        }
+
+        if (Device.HasSurface) return true;
+
+        if (ExternalSurfaceGate.TakeNext() is not { } next)
+        {
+            Thread.Sleep(SurfaceAwayWaitMs);
+            return false;
+        }
+
+        External = next;
+        Device.ReplaceSurface(next.Create(Device.Instance));
+        return true;
     }
 
     /// <summary>
