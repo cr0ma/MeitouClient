@@ -205,6 +205,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     void Enter(ReplicaConnection connection, Meitou.Join.JoinTarget? join, PlayedJoin played)
     {
+        if (played.HostToken is null) host.Player.MultiplayerDialog.Joined(played.Request);
         host.Player.MultiplayerDialog.Close();
         host.Sound.AudioGameStarts();
         var reconnectFocus = _reconnect?.Focus;
@@ -594,13 +595,13 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// <summary>
     /// The server this game started and plays on as its host; null when none.
     /// </summary>
-    Process? _hostedServer;
+    IHostedServer? _hostedServer;
 
     /// <inheritdoc/>
     public bool HostsServer => _hostedServer is not null;
 
     /// <inheritdoc/>
-    public bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken)
+    public bool StartHosted(JoinRequest request, string playerId, IHostedServer server, string hostToken)
     {
         _hostedServer = server;
         if (StartAttempt(request, playerId, hostToken)) return true;
@@ -620,7 +621,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         _hostedServer = null;
         return Task.Run(() =>
         {
-            if (!server.WaitForExit(HostedServerWait)) HostLauncher.Kill(server);
+            if (!server.WaitForExit(HostedServerWait)) server.Kill();
             Console.WriteLine("multiplayer  the hosted server stopped");
             server.Dispose();
         });
@@ -652,7 +653,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
         if (_hostedServer is not { } server) return;
 
         _hostedServer = null;
-        if (!server.HasExited) HostLauncher.Kill(server);
+        if (!server.HasExited) server.Kill();
         server.Dispose();
     }
 

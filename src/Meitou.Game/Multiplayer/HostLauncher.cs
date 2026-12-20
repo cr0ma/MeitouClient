@@ -129,14 +129,14 @@ sealed class HostLauncher
     const string ServerLogName = "server.log";
 
     /// <summary>
-    /// The server's log: next to the executable, like log.txt.
+    /// The server's log: beside log.txt (<see cref="GameLog.Folder"/>).
     /// </summary>
-    static string ServerLogPath => Path.Combine(AppContext.BaseDirectory, ServerLogName);
+    static string ServerLogPath => Path.Combine(GameLog.Folder, ServerLogName);
 
     /// <summary>
-    /// The server process.
+    /// The server.
     /// </summary>
-    Process? _server;
+    IHostedServer? _server;
 
     /// <summary>
     /// Stops the probe.
@@ -232,7 +232,7 @@ sealed class HostLauncher
     {
         _cancel?.Cancel();
         _cancel = null;
-        if (_server is { HasExited: false } running) Kill(running);
+        if (_server is { HasExited: false } running) running.Kill();
 
         _server = null;
         Volatile.Write(ref _state, (int)HostLaunchState.Idle);
@@ -294,7 +294,7 @@ sealed class HostLauncher
     /// <summary>
     /// Until the server accepts a connection, stops, or the time is up: sets the state.
     /// </summary>
-    async Task WatchAsync(Process server, CancellationToken cancel)
+    async Task WatchAsync(IHostedServer server, CancellationToken cancel)
     {
         while (!cancel.IsCancellationRequested)
         {
@@ -313,7 +313,7 @@ sealed class HostLauncher
             if (Stopwatch.GetElapsedTime(_startedAt) > StartTimeout)
             {
                 Fail(Loc.Tr("The server did not start listening in time."));
-                Kill(server);
+                server.Kill();
                 return;
             }
 
@@ -347,20 +347,6 @@ sealed class HostLauncher
         Volatile.Write(ref _state, (int)HostLaunchState.Failed);
     }
 
-    /// <summary>
-    /// Ends the server process and what it started.
-    /// </summary>
-    internal static void Kill(Process server)
-    {
-        try
-        {
-            server.Kill(entireProcessTree: true);
-        }
-        catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-        }
-    }
-
     #endregion
 
     #region Leave
@@ -369,7 +355,7 @@ sealed class HostLauncher
     /// The server listens: hands it over with its token and request to this game, which joins it and ends it with the hosted game; the launcher goes
     /// back to idle without ending it.
     /// </summary>
-    public (Process Server, string Token, HostGameRequest Request) HandOver()
+    public (IHostedServer Server, string Token, HostGameRequest Request) HandOver()
     {
         var handed = (_server!, _token, _request!);
         _cancel?.Cancel();

@@ -4,7 +4,7 @@ namespace Meitou.Game.Host;
 
 /// <summary>
 /// The build's Git tag and commit, written at build time: the tag into the assembly's metadata, the commit into the metadata when the build was
-/// given one (a release) and otherwise into a file beside the assembly, so that a new commit recompiles nothing (Meitou.Game.csproj).
+/// given one (a release) and otherwise into a file beside the assembly, so that a new commit recompiles nothing (Meitou.Game.Shared.props).
 /// </summary>
 static class BuildVersion
 {

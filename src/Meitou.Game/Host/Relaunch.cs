@@ -34,6 +34,12 @@ static class Relaunch
     public static void Remember(string[] arguments) => s_arguments = arguments;
 
     /// <summary>
+    /// The command line this run was started with, without the program: <see cref="Program.Run"/>'s arguments, which on Android are not the
+    /// process's (<see cref="Environment.GetCommandLineArgs"/> names the app's runtime there).
+    /// </summary>
+    public static IReadOnlyList<string> Arguments => s_arguments;
+
+    /// <summary>
     /// The options that join as <paramref name="game"/> did: its <c>+connect</c> target again (a Steam lobby is looked up again, so its host is joined
     /// over the Steam transport), else <c>--connect</c> with its <c>--transport</c>.
     /// </summary>

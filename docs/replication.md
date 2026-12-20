@@ -1668,7 +1668,7 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. The first time the window opens while
   the name is still the automatic `player-<user name>` (`Multiplayer.NamePrompted`, `UsesDefaultName`), a text-input prompt asks the player to choose a
   username. Then a Host page (the saves and **New game**, the port, default 27015, the players' mode, `coop` or `clans`, the
-  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept) and a Join page (an address box and the ten servers joined last), and the
+  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept) and a Join page (an address box and the ten servers joined last, one going in once its seat is taken), and the
   player's name on both, which the other players see (the player's key, not the name, decides the seat: "Identity"). The choices are kept in `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
   the status line says "Connecting to <server>..." and then why a join failed; Cancel or closing the window gives the attempt up. A lobby join starts the
   connection to the Steam client first (`SteamSession.StartOnlineLate`) and resolves the lobby on the worker (`ReplicaStart.ResolveLobby`, as a cold `+connect` does).
@@ -1678,7 +1678,7 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   new run can open it on Windows, reopening it if starting fails).
 - **Join**: the box takes an invite link, a `+connect` text or a connect value (`JoinParser`: a Steam lobby or `ip:host:port`), or an address: `host`, `host:port`, `[ipv6]:port`,
   a bare IPv6 address, each with an optional `udp://` or `tcp://` (the default port 27015 and UDP where none is given). Every join connects in this process.
-- **Host** (`HostLauncher`): starts the game's own executable as a server (`--server --no-gpu --listen <port> --player-mode <mode> --stop-with-host`, `--transport tcp`
+- **Host** (`HostLauncher`): starts the game's own executable (on Android a process of the app's: [android](android.md#multiplayer)) as a server (`--server --no-gpu --listen <port> --player-mode <mode> --stop-with-host`, `--transport tcp`
   for TCP or `--transport steam` for Steam, `--load <save>` or `--new-game`, and this run's `--low-end`, `--utf8-names`, `--texture-quality` and `--mods-cfg`), with a host token (24 random bytes, hex) in
   `MEITOU_HOST_TOKEN`, the Host page's admin password in `MEITOU_ADMIN_PASSWORD` (left empty: the server inherits this game's), and its log in `server.log` next to the
   executable (`MEITOU_LOG_NAME`). It waits up to 15 minutes for the server to log `hub       listening on` (a server that exits first fails with its exit code), then

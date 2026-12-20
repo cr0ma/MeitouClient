@@ -1,5 +1,3 @@
-using System.Diagnostics;
-
 namespace Meitou.Game.Multiplayer;
 
 /// <summary>
@@ -22,7 +20,7 @@ interface IServerJoin
     /// the server is this game's from now on and ends with the hosted game, or at once when the attempt fails or is given up. False (the server ended)
     /// when the game cannot start an attempt now.
     /// </summary>
-    bool StartHosted(JoinRequest request, string playerId, Process server, string hostToken);
+    bool StartHosted(JoinRequest request, string playerId, IHostedServer server, string hostToken);
 
     /// <summary>
     /// Whether the game plays on, or connects to, a server it started for its host: leaving saves that server's game and ends it.

@@ -66,12 +66,17 @@ sealed class GameSound(GameHost host)
     const float EarHeight = 160;
 
     /// <summary>
+    /// A headless run nobody listens to: not one shown on a surface someone else owns (the Android app's view, which a player watches).
+    /// </summary>
+    bool Unheard => host.WorldOptions.Headless && Rendering.Display.VulkanDisplay.External is null;
+
+    /// <summary>
     /// Starts making the audio on a worker (the codebook library and the sound device) while the window and the world load; nothing with
     /// <c>--no-audio</c> or <c>--headless</c>.
     /// </summary>
     internal void BeginAudio()
     {
-        if (host.WorldOptions.NoAudio || host.WorldOptions.Headless) return;
+        if (host.WorldOptions.NoAudio || Unheard) return;
         // The sliders as saved, else the install's settings.cfg (read once, here, so the settings menu shows the same values).
         var settings = host.Config.Audio ??= AudioSettings.FromInstall(host.Install);
         _audioStart = Task.Run(() =>
@@ -97,7 +102,7 @@ sealed class GameSound(GameHost host)
     {
         if (_audioStart is null)
         {
-            Console.WriteLine(host.WorldOptions.Headless ? "audio     off (--headless)" : "audio     off (--no-audio)");
+            Console.WriteLine(Unheard ? "audio     off (--headless)" : "audio     off (--no-audio)");
             return;
         }
         var (made, error) = _audioStart.GetAwaiter().GetResult();

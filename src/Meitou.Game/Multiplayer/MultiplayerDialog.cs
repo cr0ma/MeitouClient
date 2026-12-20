@@ -573,7 +573,16 @@ sealed class MultiplayerDialog(PlayerInterface player)
     }
 
     /// <summary>
-    /// Join: checks the boxes, remembers the server and connects to it in this game (<see cref="Joins"/>).
+    /// A join of <paramref name="request"/> that is not to a server this game hosts took its seat: the server goes first in the recent servers.
+    /// </summary>
+    internal void Joined(JoinRequest request)
+    {
+        Settings.Remember(request.Display);
+        SaveSettings?.Invoke();
+    }
+
+    /// <summary>
+    /// Join: checks the boxes, remembers the address and connects to it in this game (<see cref="Joins"/>).
     /// </summary>
     void StartJoining()
     {
@@ -587,7 +596,6 @@ sealed class MultiplayerDialog(PlayerInterface player)
         }
 
         Settings.Address = typed.Trim();
-        Settings.Remember(request.Display);
         SaveSettings?.Invoke();
         if (Joins?.Start(request, name) == true) SetStatus(Loc.Tr("Connecting to {1}...", request.Display), false);
     }

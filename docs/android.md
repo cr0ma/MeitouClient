@@ -40,20 +40,25 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
   `mmap`/`mprotect`, flushes the instruction cache with its own arm64 routine, finds unreadable pages by `write` to a pipe (`EFAULT`), and
   names the JIT `libclrjit.so` (mapped from the APK, so `/proc/self/maps` shows only `base.apk`). It has no native exception helper: an
   exception thrown inside the JIT hook itself does not cross native frames. MonoMod's arm64 and CoreCLR 11 parts are used unchanged.
-- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4 --render-scale 0.75`, parsed by the desktop's `GameOptions` and
+- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4 --render-scale 0.67`, parsed by the desktop's `GameOptions` and
   `WorldOptions`.
 
 ## Running the game
 
 `AndroidGame` starts the game when Kenshi's install is in the app's external files folder (`Android/data/<app id>/files/Kenshi`, with `data/`,
-`mods/`, `locale/` and the `.cfg` files copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
+`mods/`, `locale/`, the `.cfg` files and `kenshi_x64.exe` (the sound codebooks are read from it; without it there is no audio) copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
 saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--headless --new-game` (or the
 lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
-driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
+driven with `adb shell`). The app ends with the game (Exit, an error) and leaves how it ended in `files/Meitou/last-exit.txt`. Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
-into the presenter's backbuffer. When the view's surface goes (background, recent apps, the screen off) the game gives it back
+into the presenter's backbuffer, with the audio on (`--headless` alone turns it off; `GameSound.Unheard`). When the view's surface goes (background, recent apps, the screen off) the game gives it back
 (`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
 world keeps running) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
+
+**Verified** on the Pixel 9 (new game, world live): after Home and after the recent apps the same game is back, its picture within 3 s, PSS
+unchanged at 5.4 GB, the world ticking meanwhile (about 13 ticks/s behind Home, 30 in the recent apps); Home during the loading screen ends
+the app cleanly. The back gesture closes the inventory, the stats and the map and leaves the app open. A 250 px two-finger drag up the
+screen moves the ground about 250 px.
 
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
@@ -90,6 +95,36 @@ before and after): a tap opens and closes the inventory from its button; a drag 
 character there and on a character opens its menu, which picks the row the finger is lifted on; a two-finger tap sends the character there;
 a 400 px two-finger drag across moves the ground 392 px; pinching out zooms in; a 60° twist turns the scene 60° the same way.
 
+### Typing
+
+`GameView` (the surface view) takes the system's on-screen keyboard: while a text field of the game takes the keys (`KeyboardFeed.TextWanted`,
+`GameLoop.TextFieldFocused` at each frame) the keyboard is shown, and hidden once none does; a tap brings it back after Back closed it. The keyboard
+is asked for plain text without suggestions (the visible-password variant: each character is committed as it is typed), no full-screen editor in
+landscape, Done as Enter. Committed text, erases and keys go through `KeyboardFeed` to the game loop, which plays them at each frame as a hardware
+keyboard's (`StepKeyboard`: the typed-character path, and a key down and up through `OnScreenKeyboard`, a keyboard with nothing held).
+A hardware keyboard's characters, erase, Enter, arrows, Home, End and Tab go the same way.
+The keyboard's height (the IME inset, read with the poll) is `KeyboardFeed.CoveredHeight`: a Meitou window with a box being edited rises
+until the box is 24 px above the keyboard (`KeyboardLift`: the Multiplayer window, the message box's text prompt). With `--touch-ui` the
+Multiplayer window is a touch panel ([touch HUD](touch-hud.md), "Main menu"); its desktop layout, behind Advanced options, is drawn as
+large as the screen allows (`MeitouDialogWidgets.FitScale`, about 1.4 times the desktop's scale on the Pixel 9).
+
+### Multiplayer
+
+The Multiplayer window works as on the desktop ([host and join](replication.md#host-and-join)), less Steam: the app has the `INTERNET`
+permission, asks at start for Android 17's `ACCESS_LOCAL_NETWORK` (players on the same Wi-Fi), and the Host page offers UDP and TCP
+(`HostTransports.All`). The build writes its commit into the assembly's metadata (`MeitouRevisionInMetadata`; a server refuses a client
+whose commit is unknown). Join connects in the game's process. Host cannot start the game's
+executable, so `MainActivity` sets `GameRelaunch.ServerStarter`: `AndroidHostedServer` starts `ServerService`, declared in the app's own
+`:server` process (the build adds a runtime provider for it), with the server's command line, its environment, `KENSHI_PATH` and the data
+folder in the intent, and binds it with `BIND_IMPORTANT` so the system keeps that process as it keeps the game's. The service runs
+`Program.Run` on a 16 MB thread after Harmony's platform, writes the exit code to `server.exit` in the data folder and ends its process; the
+server's `server.log` is beside `log.txt` there (`GameLog.Folder`). The server is seen through the process list (`<app>:server`) and that file,
+and ended with `Process.killProcess`. The command line a relaunch reads is `Program.Run`'s (`Relaunch.Arguments`), not the process's.
+
+**Verified** on the Pixel 9 (GrapheneOS, the app's Network and nearby-devices permissions granted, a desktop client on a PC on the same
+Wi-Fi): Host with a new game over UDP started the `:server` process and the phone joined it as host; the PC client joined the phone's
+address and its character showed on the phone; Main menu from the host saved the game and the `:server` process ended.
+
 ### The window
 
 The activity is landscape (either side), with the system bars hidden and the camera cutout drawn over. The Pixel 9's surface reports
@@ -97,19 +132,21 @@ The activity is landscape (either side), with the system bars hidden and the cam
 Identity where the surface has it (`ChooseTransform`), so the system's compositor turns the upright images, and then does not take the
 driver's "suboptimal" answers as a reason to make the swapchain again.
 
-**Verified** on the Pixel 9 (cold starts, drawn into the window, new game, the same camera, battery at 37.2-37.5 °C at the start, read 60 s
-and 120 s after the world is live; the game's limit is 30 frames a second):
+**Verified** on the Pixel 9 (cold starts on the charger, drawn into the window with Identity, a new game at the start town with the same
+camera, two runs a scale with 5 minutes between, read 1 and 2 minutes after the world is live; the game's limit is 30 frames a second):
 
-| `preTransform`, render scale | frames/s | driver wait, ms | PSS | battery |
+| render scale | frames/s | driver wait, ms | frame's CPU with the wait, ms | SoC |
 |---|---|---|---|---|
-| `currentTransform`, 0.83: picture on its side and stretched (2 runs) | 25.3-26.4 | 20.3-22.4 | 5.7-5.8 GB | 40.4-41.1 °C |
-| Identity, 0.83 (2 runs) | 16.8-19.2 | 21.5-27.1 | 5.8-5.9 GB | 39.9-40.6 °C |
-| Identity, 0.75 (3 runs over 40 minutes) | 17.3-28.9 | 6.3-23.1 | 5.7 GB | 38.1-39.8 °C |
-| Identity, 0.5: visibly jagged edges (1 run) | 29.9-30.0 | 0.5 | 5.7 GB | 38.2-38.5 °C |
+| 0.83 (the low-end preset's) | 18.2-18.6 | 21.9-24.3 | 37.0-40.2 | 50.7-52.5 °C |
+| 0.75 | 19.4-29.9 | 7.1-21.0 | 22.2-36.7 | 49.2-52.5 °C |
+| 0.67 | 29.8-30.0 | 1.2-2.3 | 15.5-17.0 | 48.9-50.4 °C |
+| 0.5: visibly jagged edges | 29.8-30.0 | 0.4-0.6 | 14.1-14.5 | 46.8-47.9 °C |
 
-The compositor's rotation costs about 8 frames a second at 0.83 (the runs alternated, so not the temperature). At 0.75 the first run held
-28.7-28.9; two later ones, on the charger with the CPU's thermal limit active, 17.3-22.9. Recording the secondaries on one thread
-(`Recording.Mode` 1, no timestamps) ran over 2 minutes without a crash at the same rate as mode 0 (20.8-21.9 against 21.5-22.9).
+The frame's own CPU time is 14-17 ms at every scale; the rest is the wait for the GPU, which 0.75 leaves at its limit (one run at 19-27,
+the other at 30) and the launch preset's 0.67 clear of it. The interface is drawn at the screen's resolution at any scale. With
+`preTransform` = `currentTransform` instead (the picture on its side and stretched) 0.83 ran at 25.3-26.4 against 16.8-19.2 in four alternated
+runs: the compositor's rotation costs about 8 frames a second there. Recording the secondaries on one thread (`Recording.Mode` 1, no
+timestamps) ran over 2 minutes without a crash at mode 0's rate.
 
 ## Checks on the phone
 

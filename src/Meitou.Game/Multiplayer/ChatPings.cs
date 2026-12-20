@@ -77,7 +77,7 @@ sealed class ChatPings
     /// <summary>
     /// Which channels (by <see cref="ChatChannel"/> number) hold a ping the chat window's view has not shown yet.
     /// </summary>
-    readonly bool[] _unread = new bool[3];
+    readonly bool[] _unread = new bool[Enum.GetValues<ChatChannel>().Length];
 
     /// <summary>
     /// Whether the tab of <paramref name="tab"/> marks an unread ping; never All (null), which shows every line.

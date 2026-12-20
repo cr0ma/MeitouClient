@@ -30,9 +30,16 @@ internal static class TouchPanelKit
     /// <summary>
     /// Draws the panel's plate and returns its box. In play the world behind is dimmed, as under any dialog.
     /// </summary>
-    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame)
+    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame) => Plate(canvas, player, frame, 0f);
+
+    /// <summary>
+    /// Draws the panel's plate raised by <paramref name="lift"/> screen pixels (above an on-screen keyboard, <see cref="Ui.Kit.KeyboardLift"/>) and
+    /// returns its box.
+    /// </summary>
+    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame, float lift)
     {
         var area = TouchTitleMenu.PanelArea(frame);
+        area = area with { Y = area.Y - lift };
         if (!BesideMenu(player)) MeitouDialogWidgets.DrawBackdrop(canvas, frame.Width, frame.Height);
 
         canvas.Input.RegisterOverlayHitArea(area);
@@ -77,12 +84,15 @@ internal static class TouchPanelKit
     }
 
     /// <summary>
-    /// The footer's button at the left, captioned <paramref name="label"/>; true when tapped.
+    /// The footer's button at the left, captioned <paramref name="label"/>, no wider than the room left of Cancel (a plate narrowed by the safe
+    /// inset); true when tapped.
     /// </summary>
     public static bool LeftButton(KitCanvas canvas, ulong id, UiRect area, string label, bool disabled = false)
     {
         float u = canvas.Scale;
-        var r = new UiRect(area.X + Pad * u, FooterTop(canvas, area), LeftWidth * u, ButtonHeight * u);
+        float cancelLeft = area.X + area.Width - (Pad + MainWidth + ButtonGap + CancelWidth) * u;
+        float width = MathF.Min(LeftWidth * u, cancelLeft - ButtonGap * u - (area.X + Pad * u));
+        var r = new UiRect(area.X + Pad * u, FooterTop(canvas, area), width, ButtonHeight * u);
         return TouchKit.Button(canvas, id, r, label, disabled: disabled).Tapped;
     }
 

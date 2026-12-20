@@ -41,6 +41,10 @@
     <Compile Include="../Meitou.Game/**/*.cs" LinkBase="Game"
              Exclude="../Meitou.Game/bin/**;../Meitou.Game/obj/**;../Meitou.Game/Rendering/Metal/**;../Meitou.Game/GameHost.Metal.cs;../Meitou.Game/Administration/AdminSite.cs;../Meitou.Game/Administration/AdminMap.cs;../Meitou.Game/Administration/AdminProperty.cs;../Meitou.Game/Administration/ServerLoad.cs" />
   </ItemGroup>
+  <!-- The build's commit as assembly metadata, not a file beside the assembly (Meitou.Game.Shared.props, ReadBuildRevision). -->
+  <PropertyGroup>
+    <MeitouRevisionInMetadata>true</MeitouRevisionInMetadata>
+  </PropertyGroup>
   <Import Project="../Meitou.Game/Meitou.Game.Shared.props" />
 
   <ItemGroup>

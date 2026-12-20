@@ -705,6 +705,16 @@ sealed partial class GameHost(
     /// are disposed after. Returns the exit code.
     /// </summary>
     /// <summary>
+    /// Records that the run failed and prints why before anything is disposed; false, so the exception goes on to the caller untouched.
+    /// </summary>
+    static bool NoteRunFailure(Exception e, out bool failed)
+    {
+        failed = true;
+        Console.Error.WriteLine("game      the run failed: " + e);
+        return false;
+    }
+
+    /// <summary>
     /// Whether the loop ends this frame: the control channel's quit, or the replica's link gone (a kick, the server stopped, the network lost), whose
     /// reason is logged and kept in <see cref="ReplicaEndReason"/> once; a game that goes back to its title instead (<see cref="Servers"/>) runs on.
     /// </summary>
@@ -729,6 +739,7 @@ sealed partial class GameHost(
         Modding.InstallLightingHooks();
         Modding.InstallCharacterSurfaceHooks();
         ActionLogs.Scope = WorldOptions.ActionLog;
+        bool failed = false;
         try
         {
             if (WorldOptions.NoGpu) return new HeadlessGameLoop(this).Run();
@@ -743,10 +754,16 @@ sealed partial class GameHost(
 
             return WorldOptions.Screenshot is not null ? ScreenshotScenes.Screenshot() : GameLoop.Run();
         }
+        catch (Exception e) when (NoteRunFailure(e, out failed))
+        {
+            throw;
+        }
         finally
         {
             Sound.DisposeAudio();
-            TitleScreen.DisposeTitleScene();
+            // After a failed run the loop's device is gone before its own shutdown released what was drawn with it: the title scene's GPU
+            // objects are left to the process's end (destroying them then crashed in vkDestroyImageView and hid the error).
+            if (!failed) TitleScreen.DisposeTitleScene();
             Session?.Dispose();   // a replica's says goodbye to its server
             Servers?.AwaitHostedServerAtExit();
             ActionLogs.Dispose();

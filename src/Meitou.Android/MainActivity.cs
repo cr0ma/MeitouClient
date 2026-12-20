@@ -18,9 +18,9 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 {
     /// <summary>
     /// The command line the game starts with on a phone: the desktop's low-end preset and the lowest texture quality, as the agents' runs use
-    /// (CLAUDE.md "Running the game"), at a render scale under the preset's for the Pixel 9's GPU (docs/android.md, "The window").
+    /// (CLAUDE.md "Running the game"), at the render scale that holds the game's 30 frames a second on a Pixel 9 (docs/android.md, "The window").
     /// </summary>
-    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.75"];
+    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.67"];
 
     /// <summary>
     /// How long the game has to give its surface back: under Android's limit for a callback on the interface thread (5 s).
@@ -51,21 +51,46 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     {
         base.OnCreate(savedInstanceState);
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
-        var view = new SurfaceView(this);
+        var view = new GameView(this);
         view.Holder?.AddCallback(this);
         var gestures = new TouchGestures(view);
         view.Touch += (_, e) =>
         {
             if (e.Event is { } touch) gestures.Touch(touch);
+            if (e.Event?.ActionMasked == MotionEventActions.Up) view.Touched();
             e.Handled = true;
         };
         SetContentView(view);
+        UseServerProcess();
+        AskLocalNetwork();
         UseWholeScreen();
         OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackGesture());
         UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
         FindGame();
         if (_game is { DrawsToWindow: false }) _game.Start(LaunchArguments);
+    }
+
+    /// <summary>
+    /// The Multiplayer window's Host starts its server in the app's own <c>:server</c> process (<see cref="AndroidHostedServer"/>): Android starts no
+    /// executable of the app's.
+    /// </summary>
+    void UseServerProcess()
+    {
+        var context = ApplicationContext ?? this;
+        Meitou.Game.Multiplayer.GameRelaunch.ServerStarter = (arguments, environment) => AndroidHostedServer.Start(context, arguments, environment);
+    }
+
+    /// <summary>
+    /// The local network permission (Android 17), without which a server or player on the same Wi-Fi cannot be reached: asked once at start
+    /// while not granted.
+    /// </summary>
+    void AskLocalNetwork()
+    {
+        const string permission = "android.permission.ACCESS_LOCAL_NETWORK";
+        if (Build.VERSION.SdkInt < (BuildVersionCodes)37 || CheckSelfPermission(permission) == Permission.Granted) return;
+
+        RequestPermissions([permission], 1);
     }
 
     /// <summary>

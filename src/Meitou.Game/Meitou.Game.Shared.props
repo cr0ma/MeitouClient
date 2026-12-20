@@ -39,4 +39,51 @@
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../assets/smaa/SearchTex.r8" LogicalName="smaa-search.r8" Link="Assets/smaa-search.r8" />
   </ItemGroup>
 
+  <!-- The build's tag and commit (BuildVersion). The tag is an assembly attribute. The commit read from git goes into a file beside the
+       assembly instead: as an attribute it changed the generated AssemblyInfo, so every commit recompiled the game and all that references it.
+       A commit given on the command line (BuildGitCommit: the release scripts, source archives) is constant, and stays an attribute; so is the
+       commit read from git where MeitouRevisionInMetadata is true (Meitou.Android: no file beside the assembly is read on the phone, and a
+       server refuses a client whose commit is unknown). -->
+  <Target Name="ReadBuildRevision" BeforeTargets="GetAssemblyAttributes;AssignTargetPaths">
+    <Exec Command="git rev-parse --short HEAD" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true"
+          StandardOutputImportance="Low" StandardErrorImportance="Low" Condition="'$(BuildGitCommit)' == ''">
+      <Output TaskParameter="ConsoleOutput" ItemName="_BuildGitCommit" />
+      <Output TaskParameter="ExitCode" PropertyName="_BuildGitCommitExit" />
+    </Exec>
+    <!-- Game tags only (v*): a launcher-v* tag is not a game version, and code mods' gameVersion ranges read this (docs/modding-dependencies.md). -->
+    <Exec Command="git describe --tags --abbrev=0 --match &quot;v*&quot;" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true"
+          StandardOutputImportance="Low" StandardErrorImportance="Low" Condition="'$(BuildGitTag)' == ''">
+      <Output TaskParameter="ConsoleOutput" ItemName="_BuildGitTag" />
+      <Output TaskParameter="ExitCode" PropertyName="_BuildGitTagExit" />
+    </Exec>
+    <PropertyGroup>
+      <BuildRevisionFile>$(IntermediateOutputPath)$(AssemblyName).revision</BuildRevisionFile>
+      <_ReadGitCommit Condition="'$(BuildGitCommit)' == '' and '$(_BuildGitCommitExit)' == '0'">@(_BuildGitCommit)</_ReadGitCommit>
+      <BuildGitTag Condition="'$(BuildGitTag)' == '' and '$(_BuildGitTagExit)' == '0'">@(_BuildGitTag)</BuildGitTag>
+      <BuildGitTag Condition="'$(BuildGitTag)' == ''">untagged</BuildGitTag>
+      <BuildGitCommit Condition="'$(MeitouRevisionInMetadata)' == 'true' and '$(_ReadGitCommit)' != ''">$(_ReadGitCommit)</BuildGitCommit>
+      <_ReadGitCommit Condition="'$(MeitouRevisionInMetadata)' == 'true'"></_ReadGitCommit>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'$(BuildGitCommit)' != ''">
+        <_Parameter1>GitCommit</_Parameter1>
+        <_Parameter2>$(BuildGitCommit)</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>GitTag</_Parameter1>
+        <_Parameter2>$(BuildGitTag)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+    <WriteLinesToFile File="$(BuildRevisionFile)" Lines="$(_ReadGitCommit)" Overwrite="true" WriteOnlyWhenDifferent="true"
+                      Condition="'$(_ReadGitCommit)' != ''" />
+    <!-- Copied beside the assembly, and on to the projects that reference the game (the tests, the tools). -->
+    <ItemGroup Condition="'$(_ReadGitCommit)' != ''">
+      <ContentWithTargetPath Include="$(BuildRevisionFile)" TargetPath="$(AssemblyName).revision"
+                             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <FileWrites Include="$(BuildRevisionFile)" />
+    </ItemGroup>
+  </Target>
+
 </Project>

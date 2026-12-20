@@ -93,7 +93,7 @@ sealed class GameLog : TextWriter
     /// Where the logs are: beside the executable, or on Android, where the app's folder cannot be reached from outside, in the data folder
     /// (docs/android.md).
     /// </summary>
-    static string Folder => OperatingSystem.IsAndroid() ? Meitou.Content.DataFolder.Root : AppContext.BaseDirectory;
+    internal static string Folder => OperatingSystem.IsAndroid() ? Meitou.Content.DataFolder.Root : AppContext.BaseDirectory;
 
     /// <summary>
     /// The log of this run, or null when it cannot be opened (another game has it, or the folder is read-only): log.txt, or another log

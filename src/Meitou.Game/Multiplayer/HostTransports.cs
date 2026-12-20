@@ -18,9 +18,11 @@ public static class HostTransports
     public const string Udp = "udp", Tcp = "tcp", Steam = "steam";
 
     /// <summary>
-    /// The transports offered, the default first.
+    /// The transports offered, the default first; Steam not on Android, which has no Steam client (docs/android.md "Multiplayer").
     /// </summary>
-    public static IReadOnlyList<HostTransport> All { get; } = [new(Udp, "UDP"), new(Tcp, "TCP"), new(Steam, "Steam")];
+    public static IReadOnlyList<HostTransport> All { get; } = OperatingSystem.IsAndroid()
+        ? [new(Udp, "UDP"), new(Tcp, "TCP")]
+        : [new(Udp, "UDP"), new(Tcp, "TCP"), new(Steam, "Steam")];
 
     /// <summary>
     /// The server arguments that choose transport <paramref name="id"/>: none for the default.
