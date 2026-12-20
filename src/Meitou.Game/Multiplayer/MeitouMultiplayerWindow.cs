@@ -72,6 +72,11 @@ internal sealed class MeitouMultiplayerWindow
     /// </summary>
     bool _shownHostPage = true;
 
+    /// <summary>
+    /// The window's rise above an on-screen keyboard while one of its boxes is edited.
+    /// </summary>
+    readonly KeyboardLift _keyboardLift = new();
+
     #endregion
 
     #region Entry points
@@ -91,7 +96,9 @@ internal sealed class MeitouMultiplayerWindow
 
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        float s = MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
+        float s = player.TouchUi
+            ? MeitouDialogWidgets.FitScale(viewportW, viewportH, LogicalWidth, LogicalHeight)
+            : MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || player.FaithfulScreens.IsOpen("message");
 
@@ -137,7 +144,8 @@ internal sealed class MeitouMultiplayerWindow
         MeitouDialogWidgets.DrawBackdrop(canvas, viewportW, viewportH, 0.58f * ease);
 
         float winW = MathF.Round(LogicalWidth * s), winH = MathF.Round(LogicalHeight * s);
-        float winY = MathF.Round((viewportH - winH) * 0.5f + (1f - ease) * OpenSlidePx * s);
+        float lift = _keyboardLift.Step(canvas.Input, viewportH);
+        float winY = MathF.Round((viewportH - winH) * 0.5f + (1f - ease) * OpenSlidePx * s - lift);
         var winR = new UiRect(MathF.Round((viewportW - winW) * 0.5f), winY, winW, winH);
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
 

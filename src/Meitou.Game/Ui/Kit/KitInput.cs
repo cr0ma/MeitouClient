@@ -906,6 +906,11 @@ internal sealed class KitInput
     public void SetEditRect(UiRect rect) => _editRect = rect;
 
     /// <summary>
+    /// The screen bounds of the active inline edit box as last drawn; empty while none is edited.
+    /// </summary>
+    public UiRect EditRect => EditingId != 0 ? _editRect : default;
+
+    /// <summary>
     /// Places the caret at <paramref name="index"/> (extending the selection when <paramref name="extend"/> is true) and optionally begins drag
     /// selection.
     /// </summary>

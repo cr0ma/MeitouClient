@@ -36,6 +36,11 @@ static class KeyboardFeed
     }
 
     /// <summary>
+    /// How much of the screen's bottom the on-screen keyboard covers, in screen pixels; 0 while it is hidden. Written by the platform.
+    /// </summary>
+    public static float CoveredHeight { get; set; }
+
+    /// <summary>
     /// Adds typed text, one step a character; any thread.
     /// </summary>
     public static void Type(string text)

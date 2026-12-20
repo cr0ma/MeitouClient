@@ -19,9 +19,18 @@ internal static class MeitouDialogWidgets
     public static float ComputeScale(float viewportW, float viewportH, float logicalW, float logicalH)
     {
         float baseScale = MathF.Min(viewportW / (1440f * 1.2f), viewportH / (810f * 1.2f));
+        return Math.Max(0.35f, MathF.Min(baseScale, FitScale(viewportW, viewportH, logicalW, logicalH)));
+    }
+
+    /// <summary>
+    /// The largest scale at which a <paramref name="logicalW"/> x <paramref name="logicalH"/> dialog fits the viewport with a small margin: the
+    /// touch interface's dialogs, as large as the screen allows.
+    /// </summary>
+    public static float FitScale(float viewportW, float viewportH, float logicalW, float logicalH)
+    {
         float fitW = (viewportW - MathF.Max(24f, viewportW * 0.04f)) / logicalW;
         float fitH = (viewportH - MathF.Max(24f, viewportH * 0.04f)) / logicalH;
-        return Math.Max(0.35f, MathF.Min(baseScale, MathF.Min(fitW, fitH)));
+        return MathF.Min(fitW, fitH);
     }
 
     /// <summary>

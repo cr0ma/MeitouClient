@@ -37,6 +37,11 @@ internal sealed class MeitouMessageBox
     /// </summary>
     float _openProgress;
 
+    /// <summary>
+    /// The box's rise above an on-screen keyboard while its text input is edited.
+    /// </summary>
+    readonly KeyboardLift _keyboardLift = new();
+
     #endregion
 
     #region Entry Point
@@ -97,7 +102,8 @@ internal sealed class MeitouMessageBox
 
         float totalH = pad + headH + 10f * s + bodyH + 12f * s + btnH + pad;
         float slideY = (1f - ease) * 18f * s;
-        var winR = new UiRect(MathF.Round((viewportW - w) * 0.5f), MathF.Round((viewportH - totalH) * 0.46f + slideY), w, totalH);
+        float lift = _keyboardLift.Step(canvas.Input, viewportH);
+        var winR = new UiRect(MathF.Round((viewportW - w) * 0.5f), MathF.Round((viewportH - totalH) * 0.46f + slideY - lift), w, totalH);
         canvas.Input.RegisterOverlayHitArea(winR);
 
         canvas.Renderer.PushOpacity(ease);

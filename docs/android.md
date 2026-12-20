@@ -103,6 +103,9 @@ is asked for plain text without suggestions (the visible-password variant: each 
 landscape, Done as Enter. Committed text, erases and keys go through `KeyboardFeed` to the game loop, which plays them at each frame as a hardware
 keyboard's (`StepKeyboard`: the typed-character path, and a key down and up through `OnScreenKeyboard`, a keyboard with nothing held).
 A hardware keyboard's characters, erase, Enter, arrows, Home, End and Tab go the same way.
+The keyboard's height (the IME inset, read with the poll) is `KeyboardFeed.CoveredHeight`: a Meitou window with a box being edited rises
+until the box is 24 px above the keyboard (`KeyboardLift`: the Multiplayer window, the message box's text prompt). With `--touch-ui` the
+Multiplayer window is drawn as large as the screen allows (`MeitouDialogWidgets.FitScale`, about 1.4 times the desktop's scale on the Pixel 9).
 
 ### Multiplayer
 

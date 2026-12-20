@@ -116,8 +116,14 @@ sealed class GameView : SurfaceView
 
         bool wanted = KeyboardFeed.TextWanted;
         if (wanted != _keyboardShown) ShowKeyboard(wanted);
+        KeyboardFeed.CoveredHeight = KeyboardHeight();
         PostDelayed(FollowTextFocus, PollMilliseconds);
     }
+
+    /// <summary>
+    /// How much of the view's bottom the keyboard covers now, in pixels (the view fills the screen, as the game's surface does).
+    /// </summary>
+    float KeyboardHeight() => RootWindowInsets?.GetInsets(WindowInsets.Type.Ime()).Bottom ?? 0;
 
     /// <summary>
     /// Shows or hides the system's keyboard for this view.
