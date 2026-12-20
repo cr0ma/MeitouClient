@@ -235,7 +235,7 @@ sealed class InventoryGeometry
     /// <summary>
     /// The node under <paramref name="from"/> that holds <paramref name="child"/>: the window's content sits under its skin's client piece.
     /// </summary>
-    static Node? ParentOf(Node from, Node child)
+    internal static Node? ParentOf(Node from, Node child)
     {
         if (from.Children.Contains(child)) return from;
 

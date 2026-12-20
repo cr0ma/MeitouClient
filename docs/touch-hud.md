@@ -70,8 +70,8 @@ settings it opens are the PC window, as large as the screen's height allows.
 
 With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/Title`), in the same units and anchors:
 
-- Left column, 503 wide: CONTINUE (176 tall, the newest save's name and the local time it was written under it; only while that save
-  exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer; while the panel it opens is open (LOAD GAME for Import too) its caption is lit on a darkened plate.
+- Left column, 503 wide: CONTINUE (176 tall, under it the newest save's name, cut at 28 characters, and on a third line the local time it
+  was written; only while that save exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer; while the panel it opens is open (LOAD GAME for Import too) its caption is lit on a darkened plate.
 - Bottom right row: CREDITS, FEEDBACK, EXIT (219x103). FEEDBACK is the feedback button, moved from the top right; during play the touch HUD
   does not show it (the menu button stands there), nor does the title while its New game, Load, Import or Multiplayer window is open.
 - New game, Load and Import open touch panels in the box right of the column (design x 812 to 2372, y 50 to 1030; `TouchPanelKit`) in
@@ -82,16 +82,18 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
   description on paper, then ADVANCED OPTIONS, CANCEL, BEGIN. The custom start generator is not offered.
 - Load (`TouchLoadPanel`): LOAD and IMPORT tabs over one list of every save, newest first, 126 a row with name and local time; a tap
   selects, a drag scrolls (`TouchDragScroll`: a press that moves more than 14 units is a drag and selects nothing). LOAD has the
-  selected save's screenshot, cropped to fill its frame, and the Reset squad positions tick; IMPORT has the five import ticks (only Relations live for a save older
-  than 0.90.0) and ADVANCED OPTIONS. Saving, folders, search and deleting stay in the PC dialog, which the touch UI still shows for Save.
+  selected save's screenshot, cropped to fill its frame, the Reset squad positions tick and DELETE (asks first, refuses the save in use); IMPORT has the five
+  import ticks (only Relations live for a save older than 0.90.0) and ADVANCED OPTIONS. Saving, folders and search stay in the PC dialog,
+  which the touch UI still shows for Save.
 - Multiplayer (`TouchMultiplayerPanel`, drawn by `MeitouMultiplayerWindow` in its place): HOST GAME and JOIN GAME tabs; Host lists New game and the
   saves (126 a row, dragged) beside a column with Co-op / Clans, the connections (UDP, TCP), the player's name and the status; Join lists the
   servers joined last (a tap fills the address) beside the address, the name and the status. Footer: ADVANCED OPTIONS (Host: the desktop
   layout, as large as the screen allows, until Back or the window closes), CANCEL, HOST or JOIN. Back while a box is edited keeps what was typed.
+  The plate rises above the on-screen keyboard while a box is edited (`KeyboardLift`).
   **Verified** on the Pixel 9 (title, --touch-safe-inset 173, on-screen keyboard): tabs, rows, mode and connection buttons answer taps, the list
   drags, name and address stay above the keyboard, Back leaves Advanced options keeping the name, a join to a PC-hosted game from the panel
-  enters it, a join to an address that does not answer shows why in the panel and is not added to the recent servers. The plate rises above the on-screen keyboard while a box
-  is edited (`KeyboardLift`).
+  enters it, a join to an address that does not answer shows why in the panel and is not added to the recent servers.
+- Esc (the back gesture) on the bare title asks before it exits; without `--touch-ui` it exits at once, as the original does.
 - ADVANCED OPTIONS turns the panel into the world settings page (`TouchSettingsPage`): the PC panel's seven sliders at 3.4 times their
   size in two columns, names above, the two ticks under them, the explanation of the setting last touched, then RESET DEFAULTS and DONE.
   Saved profiles are not offered (they need a keyboard).

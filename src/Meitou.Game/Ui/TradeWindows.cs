@@ -271,7 +271,7 @@ sealed class TradeWindows(PlayerInterface player)
         geometry.Root.Resize(rootWidth, rootHeight);
 
         var contentNode = geometry["Content"];
-        var clientNode = FindParent(geometry.Root, contentNode);
+        var clientNode = InventoryGeometry.ParentOf(geometry.Root, contentNode);
         var content = clientNode is not null
             ? contentWidget.Position.RelativeTo(new(0, 0, clientNode.Bounds.Width, clientNode.Bounds.Height), contentWidget.RealPosition)
             : contentNode.Bounds;
@@ -293,21 +293,6 @@ sealed class TradeWindows(PlayerInterface player)
 
         metrics = new(rootWidth, rootHeight, new(viewLeft, viewTop, viewWidth, viewHeight), moneyBox, arrangeButton);
         return true;
-    }
-
-    /// <summary>
-    /// The immediate parent of <paramref name="target"/> under <paramref name="node"/>, or null.
-    /// </summary>
-    static InventoryGeometry.Node? FindParent(InventoryGeometry.Node node, InventoryGeometry.Node target)
-    {
-        foreach (var child in node.Children)
-        {
-            if (ReferenceEquals(child, target)) return node;
-
-            if (FindParent(child, target) is { } found) return found;
-        }
-
-        return null;
     }
 
     /// <summary>

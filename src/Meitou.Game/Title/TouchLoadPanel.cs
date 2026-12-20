@@ -21,7 +21,7 @@ internal sealed class TouchLoadPanel : IDisposable
     /// The widget ids: the tabs, the list's scroll and rows, the ticks, the footer's buttons.
     /// </summary>
     static readonly ulong IdLoadTab = KitMotion.Id(0x9200u), IdImportTab = KitMotion.Id(0x9201u), IdScroll = KitMotion.Id(0x9202u),
-        IdAdvanced = KitMotion.Id(0x9203u), IdCancel = KitMotion.Id(0x9204u), IdConfirm = KitMotion.Id(0x9205u);
+        IdAdvanced = KitMotion.Id(0x9203u), IdCancel = KitMotion.Id(0x9204u), IdConfirm = KitMotion.Id(0x9205u), IdDelete = KitMotion.Id(0x9206u);
 
     /// <summary>
     /// The id scopes of the list's rows and of the ticks.
@@ -340,12 +340,16 @@ internal sealed class TouchLoadPanel : IDisposable
     }
 
     /// <summary>
-    /// Cancel and the tab's action (Load or Import, live with a save selected); Import has Advanced options as well.
+    /// Cancel and the tab's action (Load or Import, live with a save selected); at the left Import has Advanced options and Load has
+    /// Delete, which asks first and refuses the save in use (<see cref="FrontendScreens.AskDeleteSave"/>).
     /// </summary>
     void DrawFooter(KitCanvas canvas, PlayerInterface player, UiRect area, bool import)
     {
         var slot = player.Frontend.SelectedSlot;
         if (import && TouchPanelKit.LeftButton(canvas, IdAdvanced, area, Loc.Tr("Advanced options"))) _advanced = slot is not null;
+        if (!import && TouchPanelKit.LeftButton(canvas, IdDelete, area, Loc.Tr("Delete"), disabled: slot is null) && slot is not null)
+            player.Frontend.AskDeleteSave(slot);
+
         if (TouchPanelKit.CancelButton(canvas, IdCancel, area)) Close(player);
 
         string caption = import ? Loc.Tr("Import") : Loc.Tr("Load");

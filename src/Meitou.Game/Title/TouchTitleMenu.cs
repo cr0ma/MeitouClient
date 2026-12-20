@@ -60,6 +60,11 @@ sealed class TouchTitleMenu(PlayerInterface player)
     const float CaptionSize = 37f, RowCaptionSize = 31f, ContinueSize = 47f;
 
     /// <summary>
+    /// The most characters of a save's name shown under CONTINUE: what the button's width holds at the line's size.
+    /// </summary>
+    const int ContinueNameLength = 28;
+
+    /// <summary>
     /// The unit the plates were baked at (<see cref="ArtReady"/>).
     /// </summary>
     float _artUnit;
@@ -172,26 +177,23 @@ sealed class TouchTitleMenu(PlayerInterface player)
     }
 
     /// <summary>
-    /// Adds Continue's two lines into <paramref name="b"/>: CONTINUE, and under it the newest save's name and the time it was written.
+    /// Adds Continue's lines into <paramref name="b"/>: CONTINUE, under it the newest save's name, cut to the button's width, and under
+    /// that the local time it was written, in the system's short date and time.
     /// </summary>
     void AddContinueText(List<UiControl> art, UiRect b)
     {
         float u = _artUnit;
-        var titleR = new UiRect(b.X, b.Y + 40f * u, b.Width, 50f * u);
-        var lineR = new UiRect(b.X + 16f * u, b.Y + 96f * u, b.Width - 32f * u, 36f * u);
-
+        var titleR = new UiRect(b.X, b.Y + 30f * u, b.Width, 50f * u);
         art.Add(TitleMenu.ArtText("TouchTitleContinue", titleR, TitleMenu.UpperTr("CONTINUE"), ContinueSize * u, TitleMenu.InkLit, "Center"));
-        art.Add(TitleMenu.ArtText("TouchTitleSaveLine", lineR, ContinueLine(), 26f * u, TitleMenu.InkMain, "Center"));
-    }
+        if (player.Frontend.ContinueSlot is not { } slot) return;
 
-    /// <summary>
-    /// The newest save's name and local time written, in the system's short date and time.
-    /// </summary>
-    string ContinueLine()
-    {
-        if (player.Frontend.ContinueSlot is not { } slot) return "";
+        var nameR = new UiRect(b.X + 16f * u, b.Y + 88f * u, b.Width - 32f * u, 34f * u);
+        var timeR = nameR with { Y = b.Y + 124f * u, Height = 30f * u };
+        string name = slot.Name.Length > ContinueNameLength ? string.Concat(slot.Name.AsSpan(0, ContinueNameLength - 1), "…") : slot.Name;
+        string time = slot.ModifiedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
 
-        return string.Join(" · ", slot.Name, slot.ModifiedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+        art.Add(TitleMenu.ArtText("TouchTitleSaveLine", nameR, name, 26f * u, TitleMenu.InkMain, "Center"));
+        art.Add(TitleMenu.ArtText("TouchTitleSaveTime", timeR, time, 22f * u, TitleMenu.InkMain, "Center"));
     }
 
     /// <summary>
