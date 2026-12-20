@@ -51,7 +51,7 @@ saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack wit
 lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
 driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
-into the presenter's backbuffer. When the view's surface goes (background, recent apps, the screen off) the game gives it back
+into the presenter's backbuffer, with the audio on (`--headless` alone turns it off; `GameSound.Unheard`). When the view's surface goes (background, recent apps, the screen off) the game gives it back
 (`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
 world keeps running) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
 
