@@ -13,6 +13,11 @@ namespace Meitou.Game.Ui.Hud.Touch;
 internal sealed class TouchTopBar
 {
     /// <summary>
+    /// The design top and bottom of the name card; what stands at the top left of the screen (the tutorial notices) starts under it.
+    /// </summary>
+    internal const float NameCardTop = 55f, NameCardBottom = 109f;
+
+    /// <summary>
     /// The speed buttons' tag state, which <see cref="CommandDock.DrawSpeedButtons"/> writes; the touch HUD draws no tag, a finger has no hover.
     /// </summary>
     readonly SpeedButtonTag _speedTag = new();
@@ -22,7 +27,7 @@ internal sealed class TouchTopBar
     /// </summary>
     public void Draw(KitCanvas canvas, PlayerInterface player, TouchFrame frame)
     {
-        DrawName(canvas, player, frame.TopLeft(52f, 55f, 593f, 54f));
+        DrawName(canvas, player, frame.TopLeft(52f, NameCardTop, 593f, NameCardBottom - NameCardTop));
         DrawMoney(canvas, player, frame.TopLeft(680f, 57f, 187f, 50f));
         DrawSpeed(canvas, player, frame);
         DrawClock(canvas, player, frame.TopRight(1750f, 184f, 480f, 44f));

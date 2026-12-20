@@ -331,8 +331,38 @@ sealed class TutorialPanel(PlayerInterface player)
             || !player.Viewer.Exists || player.CharacterEditor.EditorOpen)
             return;
 
+        int first = controls.Count;
         AddTutorialLines(controls, manager.Active);
-        if (TutorialShown is not { } shown) return;
+        if (TutorialShown is { } shown) AddTutorialWindow(controls, manager, shown);
+        if (player.TouchUi) DropBelowTouchBar(controls, first);
+    }
+
+    /// <summary>
+    /// With the touch HUD, moves the panel's controls (those from <paramref name="first"/> on) down so that the topmost starts under the
+    /// name card: the window grows upwards with its text and the interface is larger, so it would cover the card or leave the screen.
+    /// </summary>
+    void DropBelowTouchBar(List<UiControl> controls, int first)
+    {
+        if (controls.Count == first) return;
+
+        var frame = Ui.Hud.Touch.TouchFrame.For(player.Width, player.Height, player.InterfaceSetting);
+        float top = (Ui.Hud.Touch.TouchTopBar.NameCardBottom + 8f) * frame.Unit;
+        float drop = top - controls.Skip(first).Min(c => c.Bounds.Y);
+        if (drop <= 0) return;
+
+        for (int i = first; i < controls.Count; i++)
+        {
+            var c = controls[i];
+            UiRect? clip = c.Clip is { } at ? at with { Y = at.Y + drop } : null;
+            controls[i] = c with { Bounds = c.Bounds with { Y = c.Bounds.Y + drop }, Clip = clip };
+        }
+    }
+
+    /// <summary>
+    /// The window of the open tutorial <paramref name="shown"/> at its page.
+    /// </summary>
+    void AddTutorialWindow(List<UiControl> controls, TutorialManager manager, int shown)
+    {
         var (title, pages) = TutorialCatalog.Items[shown];
         int page = Math.Clamp(manager.Pages[shown], 0, pages.Length - 1);
         bool last = page == pages.Length - 1;
@@ -345,7 +375,7 @@ sealed class TutorialPanel(PlayerInterface player)
         w.Text["DismissButton"] = "DISMISS";
         if (last) w.Hidden.Add("DismissButton");
         if (page == 0) w.Disabled.Add("PrevTutorialButton");
-        foreach (var c in MyGuiPresentation.Arrange(TutorialPanelLayout, player.Width, player.Height, w, player.UiResources.Layers))
+        foreach (var c in MyGuiPresentation.Arrange(TutorialPanelLayout!, player.Width, player.Height, w, player.UiResources.Layers))
         {
             string? argument = c.Name switch
             {

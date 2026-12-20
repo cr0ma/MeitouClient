@@ -35,6 +35,7 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale setting. 
 - Every control registers its box as HUD area, so a touch on it gives no world order.
 - Everything else (inventory, stats, overview, trade, build, tutorial notices, message boxes, the game and settings menus) is the Meitou
   UI's own, 1.6 times the size the Interface scale setting asks for (`PlayerInterface.TouchWindowScale`): at 100% it is drawn as at 160%. A tutorial list line's close button is a square as high as the line, not the original's 27 pixels.
+  The tutorial list and its open window are moved down together so that the topmost starts under the name card.
 - The panels (orders, squad strip, the title's panels) are backed by the game's floating panel with its rusted corners
   (`Kenshi_FloatingPanelSkin`, nine-sliced with 44 unit corners; `TouchKit.Panel`).
 
