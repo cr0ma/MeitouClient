@@ -87,7 +87,10 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
 - Multiplayer (`TouchMultiplayerPanel`, drawn by `MeitouMultiplayerWindow` in its place): HOST GAME and JOIN GAME tabs; Host lists New game and the
   saves (126 a row, dragged) beside a column with Co-op / Clans, the connections (UDP, TCP), the player's name and the status; Join lists the
   servers joined last (a tap fills the address) beside the address, the name and the status. Footer: ADVANCED OPTIONS (Host: the desktop
-  layout, as large as the screen allows, until Back or the window closes), CANCEL, HOST or JOIN. Back while a box is edited keeps what was typed. The plate rises above the on-screen keyboard while a box
+  layout, as large as the screen allows, until Back or the window closes), CANCEL, HOST or JOIN. Back while a box is edited keeps what was typed.
+  **Verified** on the Pixel 9 (title, --touch-safe-inset 173, on-screen keyboard): tabs, rows, mode and connection buttons answer taps, the list
+  drags, name and address stay above the keyboard, Back leaves Advanced options keeping the name, a join to a PC-hosted game from the panel
+  enters it, a join to an address that does not answer shows why in the panel and is not added to the recent servers. The plate rises above the on-screen keyboard while a box
   is edited (`KeyboardLift`).
 - ADVANCED OPTIONS turns the panel into the world settings page (`TouchSettingsPage`): the PC panel's seven sliders at 3.4 times their
   size in two columns, names above, the two ticks under them, the explanation of the setting last touched, then RESET DEFAULTS and DONE.
