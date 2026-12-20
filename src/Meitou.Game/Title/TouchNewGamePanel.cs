@@ -16,15 +16,15 @@ namespace Meitou.Game.Title;
 internal sealed class TouchNewGamePanel
 {
     /// <summary>
-    /// The widget ids: the two arrows, the footer's buttons, Done on the settings page.
+    /// The widget ids: the two arrows, the footer's buttons.
     /// </summary>
     static readonly ulong IdPrevious = KitMotion.Id(0x9100u), IdNext = KitMotion.Id(0x9101u), IdAdvanced = KitMotion.Id(0x9102u),
-        IdCancel = KitMotion.Id(0x9103u), IdBegin = KitMotion.Id(0x9104u), IdDone = KitMotion.Id(0x9105u);
+        IdCancel = KitMotion.Id(0x9103u), IdBegin = KitMotion.Id(0x9104u);
 
     /// <summary>
-    /// The id prefix of the world settings' widgets.
+    /// The id scope of the world settings page's widgets.
     /// </summary>
-    const ulong IdSettingsPrefix = 0x910000UL;
+    const uint SettingsScope = 0x9110u;
 
     /// <summary>
     /// The design height of the heading, the size of an arrow button, and the gap between an arrow and the name.
@@ -32,9 +32,9 @@ internal sealed class TouchNewGamePanel
     const float HeadingHeight = 93f, Arrow = 125f, ArrowGap = 21f;
 
     /// <summary>
-    /// The world settings, as the PC dialog has them.
+    /// The world settings page.
     /// </summary>
-    readonly MeitouDifficultyPanel _settings = new(IdSettingsPrefix);
+    readonly TouchSettingsPage _settings = new(SettingsScope);
 
     /// <summary>
     /// The settings page is showing.
@@ -51,8 +51,6 @@ internal sealed class TouchNewGamePanel
     /// </summary>
     public bool HandleKey(PlayerInterface player, KitInput input, Key key)
     {
-        if (_advanced && _settings.HandleKey(player, input, key)) return true;
-        if (_advanced && _settings.OwnsEdit(input)) return false;
         if (key != Key.Escape) return false;
 
         if (_advanced) _advanced = false;
@@ -67,7 +65,7 @@ internal sealed class TouchNewGamePanel
     public bool Draw(KitCanvas canvas, PlayerInterface player, int width, int height)
     {
         bool open = player.UiVisible && player.FaithfulScreens.IsOpen("new-game");
-        if (open != _wasOpen) Reset(canvas.Input);
+        if (open != _wasOpen) Reset();
         _wasOpen = open;
         if (!open) return false;
 
@@ -76,7 +74,7 @@ internal sealed class TouchNewGamePanel
         canvas.Scale = frame.Unit;
         var area = TouchPanelKit.Plate(canvas, player, frame);
 
-        if (_advanced) _advanced = !TouchPanelKit.SettingsPage(canvas, player, _settings, IdDone, area);
+        if (_advanced) _advanced = !_settings.Draw(canvas, player, area);
         else DrawStart(canvas, player, area);
 
         canvas.Scale = prevScale;
@@ -86,10 +84,10 @@ internal sealed class TouchNewGamePanel
     /// <summary>
     /// Back to the start's page with the settings' transient state dropped: the panel opened or closed.
     /// </summary>
-    void Reset(KitInput input)
+    void Reset()
     {
         _advanced = false;
-        _settings.Reset(input);
+        _settings.Reset();
     }
 
     /// <summary>
@@ -188,7 +186,7 @@ internal sealed class TouchNewGamePanel
     /// </summary>
     void DrawFooter(KitCanvas canvas, PlayerInterface player, UiRect area, NewGameStart? start)
     {
-        if (TouchPanelKit.AdvancedButton(canvas, IdAdvanced, area)) _advanced = true;
+        if (TouchPanelKit.LeftButton(canvas, IdAdvanced, area, Loc.Tr("Advanced options"))) _advanced = true;
         if (TouchPanelKit.CancelButton(canvas, IdCancel, area)) Close(player);
         if (TouchPanelKit.MainButton(canvas, IdBegin, area, Loc.Tr("Begin"), disabled: start is null) && start is not null)
             player.Frontend.BeginNewGame(start);

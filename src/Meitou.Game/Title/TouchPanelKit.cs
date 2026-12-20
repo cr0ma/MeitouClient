@@ -7,7 +7,7 @@ namespace Meitou.Game.Title;
 
 /// <summary>
 /// What the touch front-end panels share (<see cref="TouchLoadPanel"/>, <see cref="TouchNewGamePanel"/>; docs/touch-hud.md "Main menu"): the
-/// plate in <see cref="TouchTitleMenu.PanelArea"/>, the footer's three buttons, a tick row, and the world settings page.
+/// plate in <see cref="TouchTitleMenu.PanelArea"/>, the footer's three buttons, and a tick row.
 /// </summary>
 internal static class TouchPanelKit
 {
@@ -20,12 +20,7 @@ internal static class TouchPanelKit
     /// <summary>
     /// The footer buttons' design widths, and the gap between Cancel and the main one.
     /// </summary>
-    const float MainWidth = 511f, CancelWidth = 299f, AdvancedWidth = 420f, ButtonGap = 25f;
-
-    /// <summary>
-    /// The scale the PC world settings panel is drawn at, in units: twice the size it has in the PC dialogs.
-    /// </summary>
-    const float SettingsScale = 2f;
+    const float MainWidth = 511f, CancelWidth = 299f, LeftWidth = 420f, ButtonGap = 25f;
 
     /// <summary>
     /// Whether the touch panels stand beside the title's menu, which stays in use: no backdrop, and presses outside the plate reach the menu.
@@ -83,13 +78,13 @@ internal static class TouchPanelKit
     }
 
     /// <summary>
-    /// The footer's Advanced options button at the left; true when tapped.
+    /// The footer's button at the left, captioned <paramref name="label"/>; true when tapped.
     /// </summary>
-    public static bool AdvancedButton(KitCanvas canvas, ulong id, UiRect area)
+    public static bool LeftButton(KitCanvas canvas, ulong id, UiRect area, string label, bool disabled = false)
     {
         float u = canvas.Scale;
-        var r = new UiRect(area.X + Pad * u, FooterTop(canvas, area), AdvancedWidth * u, ButtonHeight * u);
-        return TouchKit.Button(canvas, id, r, Loc.Tr("Advanced options")).Tapped;
+        var r = new UiRect(area.X + Pad * u, FooterTop(canvas, area), LeftWidth * u, ButtonHeight * u);
+        return TouchKit.Button(canvas, id, r, label, disabled: disabled).Tapped;
     }
 
     /// <summary>
@@ -108,22 +103,5 @@ internal static class TouchPanelKit
         string fitted = canvas.Renderer.FitText(label, boxR.X - d.X - 40f * u, px);
         canvas.Renderer.DrawText(fitted, d.X + 26f * u, d.Y + (d.Height - canvas.Renderer.LineHeight(px)) * 0.5f, px, press.Ink);
         return press.Tapped;
-    }
-
-    /// <summary>
-    /// The world settings page that Advanced options opens: the PC dialogs' <paramref name="settings"/> panel, enlarged, over the panel's body
-    /// in <paramref name="area"/>, with Done as the footer's only button; true when Done is tapped.
-    /// </summary>
-    public static bool SettingsPage(KitCanvas canvas, PlayerInterface player, MeitouDifficultyPanel settings, ulong doneId, UiRect area)
-    {
-        float u = canvas.Scale;
-        float top = area.Y + Pad * u;
-        var body = new UiRect(area.X + Pad * u, top, area.Width - Pad * 2f * u, FooterTop(canvas, area) - Gap * u - top);
-
-        canvas.Scale = u * SettingsScale;
-        settings.Draw(canvas, player, body, twoColumnSliders: true, canvas.Scale);
-        canvas.Scale = u;
-
-        return MainButton(canvas, doneId, area, Loc.Tr("Done"));
     }
 }

@@ -18,10 +18,10 @@ namespace Meitou.Game.Title;
 internal sealed class TouchLoadPanel : IDisposable
 {
     /// <summary>
-    /// The widget ids: the tabs, the list's scroll and rows, the ticks, the footer's buttons, Done on the settings page.
+    /// The widget ids: the tabs, the list's scroll and rows, the ticks, the footer's buttons.
     /// </summary>
     static readonly ulong IdLoadTab = KitMotion.Id(0x9200u), IdImportTab = KitMotion.Id(0x9201u), IdScroll = KitMotion.Id(0x9202u),
-        IdAdvanced = KitMotion.Id(0x9203u), IdCancel = KitMotion.Id(0x9204u), IdConfirm = KitMotion.Id(0x9205u), IdDone = KitMotion.Id(0x9206u);
+        IdAdvanced = KitMotion.Id(0x9203u), IdCancel = KitMotion.Id(0x9204u), IdConfirm = KitMotion.Id(0x9205u);
 
     /// <summary>
     /// The id scopes of the list's rows and of the ticks.
@@ -29,9 +29,9 @@ internal sealed class TouchLoadPanel : IDisposable
     const uint RowScope = 0x9210u, TickScope = 0x9211u;
 
     /// <summary>
-    /// The id prefix of the world settings' widgets.
+    /// The id scope of the world settings page's widgets.
     /// </summary>
-    const ulong IdSettingsPrefix = 0x920000UL;
+    const uint SettingsScope = 0x9220u;
 
     /// <summary>
     /// The design height of a tab, of a list row, and of the Load tab's tick; the gap between the two tabs and between two ticks.
@@ -65,9 +65,9 @@ internal sealed class TouchLoadPanel : IDisposable
     readonly TouchDragScroll _scroll = new(IdScroll);
 
     /// <summary>
-    /// The world settings an import starts with, as the PC dialog has them.
+    /// The page of the world settings an import starts with.
     /// </summary>
-    readonly MeitouDifficultyPanel _settings = new(IdSettingsPrefix);
+    readonly TouchSettingsPage _settings = new(SettingsScope);
 
     /// <summary>
     /// The save the import ticks and world settings were last set up for; null for none.
@@ -94,8 +94,6 @@ internal sealed class TouchLoadPanel : IDisposable
     /// </summary>
     public bool HandleKey(PlayerInterface player, KitInput input, Key key)
     {
-        if (_advanced && _settings.HandleKey(player, input, key)) return true;
-        if (_advanced && _settings.OwnsEdit(input)) return false;
         if (key != Key.Escape) return false;
 
         if (_advanced) _advanced = false;
@@ -124,7 +122,7 @@ internal sealed class TouchLoadPanel : IDisposable
         bool import = screen == "import";
 
         if (import) PrepareImport(player);
-        if (_advanced) _advanced = !TouchPanelKit.SettingsPage(canvas, player, _settings, IdDone, area);
+        if (_advanced) _advanced = !_settings.Draw(canvas, player, area);
         else DrawSaves(canvas, player, area, import);
 
         canvas.Scale = prevScale;
@@ -147,7 +145,7 @@ internal sealed class TouchLoadPanel : IDisposable
     {
         _advanced = false;
         _importSlot = null;
-        _settings.Reset(canvas.Input);
+        _settings.Reset();
         Array.Copy(DefaultTicks, _ticks, _ticks.Length);
 
         if (screen.Length == 0)
@@ -347,7 +345,7 @@ internal sealed class TouchLoadPanel : IDisposable
     void DrawFooter(KitCanvas canvas, PlayerInterface player, UiRect area, bool import)
     {
         var slot = player.Frontend.SelectedSlot;
-        if (import && TouchPanelKit.AdvancedButton(canvas, IdAdvanced, area)) _advanced = slot is not null;
+        if (import && TouchPanelKit.LeftButton(canvas, IdAdvanced, area, Loc.Tr("Advanced options"))) _advanced = slot is not null;
         if (TouchPanelKit.CancelButton(canvas, IdCancel, area)) Close(player);
 
         string caption = import ? Loc.Tr("Import") : Loc.Tr("Load");

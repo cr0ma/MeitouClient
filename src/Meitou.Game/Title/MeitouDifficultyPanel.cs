@@ -586,7 +586,7 @@ internal sealed class MeitouDifficultyPanel
     /// <summary>
     /// A difficulty multiplier as its value box shows it (<c>1.25x</c>).
     /// </summary>
-    static string FormatMultiplier(float value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "x";
+    internal static string FormatMultiplier(float value) => value.ToString("0.##", CultureInfo.InvariantCulture) + "x";
 
     /// <summary>
     /// Draws a small filled triangle chevron pointing down (or up when <paramref name="open"/>).
