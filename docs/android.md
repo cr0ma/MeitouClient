@@ -52,7 +52,7 @@ lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control
 driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
 into the presenter's backbuffer. The game cannot yet hand its surface back and take a new one, so the app ends when the surface goes
-(background, recent apps). No touch input yet.
+(background, recent apps).
 
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
@@ -66,6 +66,21 @@ and near Squin (terrain, characters, buildings, lights, interface) at 29 ticks/s
 status 1. With timestamps the Mali driver crashes (null dereference in `write_timestamp` / `process_timestamp_disjoint`) inside a rendering
 instance, inline or in a secondary; with secondaries recorded on the job threads (mode 2) the driver aborts on a double free in
 `vkDestroyCommandPool` within seconds. `AndroidGame` sets mode 0 and no timestamps.
+
+### Touch
+
+`TouchGestures` turns the view's touches into the mouse's steps, which the game loop plays at each frame through the pointer's own path
+(`TouchFeed`, `GameLoop.StepTouch`: a press or release a frame after the move before it, as the control channel's `click`):
+
+| Gesture | Step |
+|---|---|
+| tap | left click |
+| drag | left button held from the start point (box selection, dragging a window or an item) |
+| rest 0.4 s, then lift | right button held until the lift (a target's menu) |
+| tap with two fingers | right click between them (move, the target's default order) |
+| drag with two fingers | the camera pans: the ground follows the fingers |
+| pinch | the wheel, one notch per 6 % of the screen's height (zoom, or the list under the fingers) |
+| twist | the view turns |
 
 ### The window
 
@@ -145,4 +160,4 @@ Each **Verified** by the Android build and the code named, or on the phone above
 
 ### Touch
 
-The touch layer follows the project's FigCraft mockups.
+The touch layer follows the project's FigCraft mockups; until then the mouse's gestures are below.

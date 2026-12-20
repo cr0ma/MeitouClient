@@ -47,6 +47,12 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
         var view = new SurfaceView(this);
         view.Holder?.AddCallback(this);
+        var gestures = new TouchGestures(view);
+        view.Touch += (_, e) =>
+        {
+            if (e.Event is { } touch) gestures.Touch(touch);
+            e.Handled = true;
+        };
         SetContentView(view);
         UseWholeScreen();
         UseDataFolder();
