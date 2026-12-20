@@ -96,11 +96,12 @@ and 120 s after the world is live; the game's limit is 30 frames a second):
 |---|---|---|---|---|
 | `currentTransform`, 0.83: picture on its side and stretched (2 runs) | 25.3-26.4 | 20.3-22.4 | 5.7-5.8 GB | 40.4-41.1 °C |
 | Identity, 0.83 (2 runs) | 16.8-19.2 | 21.5-27.1 | 5.8-5.9 GB | 39.9-40.6 °C |
-| Identity, 0.75 | 28.7-28.9 | 6.3-7.8 | 5.7 GB | 39.4-39.8 °C |
-| Identity, 0.5: visibly jagged edges | 29.9-30.0 | 0.5 | 5.7 GB | 38.2-38.5 °C |
+| Identity, 0.75 (3 runs over 40 minutes) | 17.3-28.9 | 6.3-23.1 | 5.7 GB | 38.1-39.8 °C |
+| Identity, 0.5: visibly jagged edges (1 run) | 29.9-30.0 | 0.5 | 5.7 GB | 38.2-38.5 °C |
 
-The compositor's rotation costs about 8 frames a second at 0.83 (the runs alternated, so not the temperature); the launch preset's 0.75
-gets them back.
+The compositor's rotation costs about 8 frames a second at 0.83 (the runs alternated, so not the temperature). At 0.75 the first run held
+28.7-28.9; two later ones, on the charger with the CPU's thermal limit active, 17.3-22.9. Recording the secondaries on one thread
+(`Recording.Mode` 1, no timestamps) ran over 2 minutes without a crash at the same rate as mode 0 (20.8-21.9 against 21.5-22.9).
 
 ## Checks on the phone
 

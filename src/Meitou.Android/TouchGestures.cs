@@ -253,11 +253,13 @@ sealed class TouchGestures
     void MoveCamera(MotionEvent e)
     {
         var (middle, span, angle) = Measure(e);
-        if (!_moved && Vector2.Distance(middle, _start) <= _slop && MathF.Abs(span - _span) <= _slop) return;
+        float turn = MathF.IEEERemainder(angle - _angle, MathF.Tau);
+        // A twist on the spot moves each finger along an arc of half the span.
+        bool still = Vector2.Distance(middle, _start) <= _slop && MathF.Abs(span - _span) <= _slop && MathF.Abs(turn) * span / 2 <= _slop;
+        if (!_moved && still) return;
 
         _moved = true;
         float notches = (span - _span) / (NotchSpan * Math.Max(_view.Height, 1));
-        float turn = MathF.IEEERemainder(angle - _angle, MathF.Tau);
         Add(TouchStepKind.Pan, middle, amount: middle - _middle);
         if (notches != 0) Add(TouchStepKind.Wheel, middle, amount: new Vector2(notches, 0));
         if (turn != 0) Add(TouchStepKind.Turn, middle, amount: new Vector2(turn, 0));
