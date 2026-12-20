@@ -1919,6 +1919,9 @@ sealed class GameLoop(GameHost host)
             case TouchStepKind.Turn:
                 MoveCameraByTouch(step);
                 break;
+            case TouchStepKind.Back:
+                if (!host.Transitions.Covered) host.Player.UiKey(EngineKey.Escape);
+                break;
         }
     }
 

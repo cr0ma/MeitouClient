@@ -37,6 +37,11 @@ enum TouchStepKind
     /// The view turns about the vertical by the radians in the amount's X (positive to the left).
     /// </summary>
     Turn,
+
+    /// <summary>
+    /// The platform's back gesture: Escape to the game's interface (the open window closes, else the game menu opens).
+    /// </summary>
+    Back,
 }
 
 /// <summary>

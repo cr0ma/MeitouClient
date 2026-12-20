@@ -83,7 +83,7 @@ instance, inline or in a secondary; with secondaries recorded on the job threads
 | pinch | the wheel, one notch per 10 % of the screen's height (zoom, or the list under the fingers) |
 | twist | the view turns |
 
-Android's back gesture does nothing (`BackGesture`): it would end the app and the unsaved game with it.
+Android's back gesture is Escape to the game's interface (`BackGesture`): left to the system it would end the app and the unsaved game with it.
 
 **Verified** on the Pixel 9 (new game at the start town, one finger through `adb shell input`, two through a virtual touch screen, screenshots
 before and after): a tap opens and closes the inventory from its button; a drag draws the selection box; a long press on the ground sends the
