@@ -121,6 +121,8 @@ sealed class InventoryGeometry
     {
         bindings.FitWindowToViewport = false;
         bindings.Positions[Root.Widget.Name] = Root.Bounds;
+        foreach (var widget in _left) bindings.HiddenWidgets.Add(widget);
+
         BindChildren(Root, bindings);
     }
 
@@ -160,19 +162,31 @@ sealed class InventoryGeometry
         TouchArrangeWidth = 5f, TouchBeltLabel = 4f;
 
     /// <summary>
+    /// The belt slot's left edge in cells in the touch arrangement.
+    /// </summary>
+    const float TouchBeltX = 16.5f;
+
+    /// <summary>
+    /// The widgets the touch arrangement leaves out (the data panel's box when compact); <see cref="Bind"/> hides them.
+    /// </summary>
+    readonly List<MyGuiWidget> _left = [];
+
+    /// <summary>
     /// Rearranges the character window for the touch UI's larger cells (Meitou's; docs/touch-hud.md "Inventory"): wider than tall, so that it
-    /// fits a phone held sideways and two of them fit side by side. Top row: the main grid with Arrange under it, armour over boots, head
-    /// over shirt over legs, the data panel over the bag and limbs buttons. Bottom row: both weapon slots, the backpack, the belt.
+    /// fits a phone held sideways. Top row: the main grid with Arrange under it, armour over boots over the bag and limbs buttons, head
+    /// over shirt over legs, the data panel. Bottom row: both weapon slots, the backpack, the belt. <paramref name="compact"/> leaves the
+    /// data panel out, so that two windows and a bag fit side by side.
     /// <paramref name="cell"/> is a cell's size, <paramref name="cells"/> a slot's size in cells, <paramref name="main"/> the main grid's.
     /// </summary>
-    internal void ArrangeForTouch(Vector2 cell, Func<string, (int Width, int Height)> cells, (int Width, int Height) main)
+    internal void ArrangeForTouch(Vector2 cell, Func<string, (int Width, int Height)> cells, (int Width, int Height) main, bool compact)
     {
         if (!_named.TryGetValue("main", out var mainNode) || ParentOf(Root, mainNode) is not { } content) return;
 
         float x2 = TouchMargin + main.Width + TouchGap, x3 = x2 + 4 + TouchGap, x4 = x3 + 4 + TouchGap;
         float mainBottom = 0.3f + TouchLabel + main.Height;
         float lower = MathF.Max(mainBottom + 0.25f + TouchButton, 12.5f) + 0.3f;
-        var size = new Vector2(x4 + TouchDataWidth + TouchMargin, lower + TouchLabel + 4 + TouchMargin) * cell;
+        float width = compact ? TouchBeltX + 2 + TouchMargin : x4 + TouchDataWidth + TouchMargin;
+        var size = new Vector2(width, lower + TouchLabel + 4 + TouchMargin) * cell;
 
         // The window grows by what its content lacks, so the frame and caption keep their sizes; the content stretches with it.
         Root.Resize(Root.Bounds.Width + size.X - content.Bounds.Width, Root.Bounds.Height + size.Y - content.Bounds.Height);
@@ -185,15 +199,15 @@ sealed class InventoryGeometry
         Slot("head", "lbHead", x3, 0.3f, cells("head"), cell);
         Slot("shirt", "lbShirt", x3, 4.1f, cells("shirt"), cell);
         Slot("legs", "lbPants", x3, 6.9f, cells("legs"), cell);
-        PutDataPanel(x4, 0.4f, cell);
-        Put("OpenBagButton", x4, 6.8f, TouchDataWidth, TouchButton, cell);
-        Put("LimbsButton", x4, 8.1f, TouchDataWidth, TouchButton, cell);
+        Put("OpenBagButton", x2, 10f, 4, TouchButton, cell);
+        Put("LimbsButton", x2, 11.25f, 4, TouchButton, cell);
+        PutDataPanel(x4, 0.4f, cell, compact);
 
         Slot("back", "lbWeapon1", TouchMargin, lower, cells("back"), cell);
         Slot("hip", "lbWeapon2", TouchMargin, lower + 2.7f, cells("hip"), cell);
         Slot("backpack_attach", "lbBackpack", 11f, lower, cells("backpack_attach"), cell);
-        Slot("belt", null, 16.5f, lower, cells("belt"), cell);
-        Put("lbBelt", 16.5f + (2 - TouchBeltLabel) * 0.5f, lower, TouchBeltLabel, TouchLabel, cell);
+        Slot("belt", null, TouchBeltX, lower, cells("belt"), cell);
+        Put("lbBelt", TouchBeltX + (2 - TouchBeltLabel) * 0.5f, lower, TouchBeltLabel, TouchLabel, cell);
     }
 
     /// <summary>
@@ -234,12 +248,19 @@ sealed class InventoryGeometry
     }
 
     /// <summary>
-    /// Puts the data panel's box at (<paramref name="x"/>, <paramref name="y"/>) cells, the panel keeping its share of the box.
+    /// Puts the data panel's box at (<paramref name="x"/>, <paramref name="y"/>) cells, the panel keeping its share of the box; or leaves
+    /// it out with <paramref name="leaveOut"/>.
     /// </summary>
-    void PutDataPanel(float x, float y, Vector2 cell)
+    void PutDataPanel(float x, float y, Vector2 cell, bool leaveOut)
     {
         if (!_named.TryGetValue("datapanel", out var panel)) return;
         if (ParentOf(Root, panel) is not { } box) return;
+
+        if (leaveOut)
+        {
+            _left.Add(box.Widget);
+            return;
+        }
 
         float across = TouchDataWidth * cell.X / MathF.Max(1f, box.Bounds.Width);
         float down = TouchDataHeight * cell.Y / MathF.Max(1f, box.Bounds.Height);

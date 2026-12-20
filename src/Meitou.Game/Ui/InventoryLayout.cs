@@ -58,12 +58,13 @@ sealed class InventoryLayout(PlayerInterface player)
     }
 
     /// <summary>
-    /// Fits a humanoid's window to its main grid: the stock layout with the grid's size, or with the touch UI its own arrangement.
+    /// Fits a humanoid's window to its main grid: the stock layout with the grid's size, or with the touch UI its own arrangement, compact
+    /// while the windows stand in a row (<see cref="InWindowRow"/>).
     /// </summary>
     void FitCharacterSections(InventoryGeometry geometry, InventoryView grid)
     {
         if (player.TouchUi)
-            geometry.ArrangeForTouch(player.InventoryCellSize, InventoryCommands.SectionSize, (grid.Width, grid.Height));
+            geometry.ArrangeForTouch(player.InventoryCellSize, InventoryCommands.SectionSize, (grid.Width, grid.Height), InWindowRow());
         else
             geometry.FitCharacter(new(grid.Width * player.InventoryCell, grid.Height * player.InventoryCellHeight));
     }
@@ -148,13 +149,29 @@ sealed class InventoryLayout(PlayerInterface player)
         if (opening) own = own with { X = margin + before, Y = margin };
 
         float x = Math.Max(margin, own.X - before), y = own.Y;
+        float overlap = 0;
+        if (player.TouchUi) (x, overlap) = HoldRowOnScreen(x, row.Sum(s => roots[s].Width), row.Length);
+
         foreach (string screen in row)
         {
             var r = roots[screen];
             var move = new Vector2(x - r.X, (screen == "limbs" ? margin : y) - r.Y);
             player.FaithfulScreens.SetOffset(screen, player.FaithfulScreens.GetOffset(screen) + move);
-            x += r.Width;
+            x += r.Width - overlap;
         }
+    }
+
+    /// <summary>
+    /// Meitou's, with the touch UI: a row of <paramref name="count"/> windows <paramref name="total"/> wide that would start at
+    /// <paramref name="x"/> is moved left as far as the screen's edge to end on the screen; one wider than the screen has each window
+    /// overlap the one before by an equal share. The original holds nothing on the screen, and a finger cannot drag as freely as a mouse.
+    /// </summary>
+    (float X, float Overlap) HoldRowOnScreen(float x, float total, int count)
+    {
+        if (x + total <= player.Width) return (x, 0);
+        if (total <= player.Width || count < 2) return (Math.Max(0, player.Width - total), 0);
+
+        return (0, (total - player.Width) / (count - 1));
     }
 
     /// <summary>
