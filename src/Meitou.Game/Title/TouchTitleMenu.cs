@@ -46,13 +46,18 @@ sealed class TouchTitleMenu(PlayerInterface player)
     static readonly (string Widget, string Caption, float Top, string? Screen)[] Column =
     [
         ("NewGameButton", "NEW GAME", 436f, "new-game"), ("LoadGameButton", "LOAD GAME", 593f, "load"),
-        (Multiplayer.MultiplayerLayouts.TitleButton, "MULTIPLAYER (EXPERIMENTAL)", 748f, "multiplayer"), ("OptionsButton", "OPTIONS", 904f, null),
+        (Multiplayer.MultiplayerLayouts.TitleButton, "MULTIPLAYER", 748f, "multiplayer"), ("OptionsButton", "OPTIONS", 904f, null),
     ];
 
     /// <summary>
     /// The bottom row's title buttons: widget, caption and design left edge. FEEDBACK stands between them (<see cref="FeedbackBox"/>).
     /// </summary>
     static readonly (string Widget, string Caption, float Left)[] Row = [("CreditsButton", "CREDITS", 1680f), ("ExitButton", "EXIT", 2152f)];
+
+    /// <summary>
+    /// A caption's design size.
+    /// </summary>
+    const float CaptionSize = 34f;
 
     /// <summary>
     /// The unit the plates were baked at (<see cref="ArtReady"/>).
@@ -108,7 +113,7 @@ sealed class TouchTitleMenu(PlayerInterface player)
             if (c.Type != "Button" || CaptionOf(c.Name) is not { } caption) continue;
 
             bool lit = c.Enabled && (c.Bounds.Contains(player.Mouse.X, player.Mouse.Y) || IsOpen(c.Name));
-            AddPlate(art, c, lit);
+            AddPlate(art, c, lit, IsOpen(c.Name));
             if (c.Name == "ContinueButton") AddContinueText(art, c.Bounds);
             else AddCaption(art, c, caption, lit);
 
@@ -144,13 +149,16 @@ sealed class TouchTitleMenu(PlayerInterface player)
     }
 
     /// <summary>
-    /// Adds button <paramref name="c"/>'s plate, the lit one when <paramref name="lit"/>.
+    /// Adds button <paramref name="c"/>'s plate, the lit one when <paramref name="lit"/>; the plate of the button whose panel is
+    /// <paramref name="open"/> is the plain one darkened, under its lit caption.
     /// </summary>
-    void AddPlate(List<UiControl> art, UiControl c, bool lit)
+    void AddPlate(List<UiControl> art, UiControl c, bool lit, bool open)
     {
         var size = SizeOf(c.Name);
-        string colour = c.Enabled ? "1 1 1 1" : "0.65 0.65 0.65 1";
-        art.Add(TitleMenu.ArtImage("TouchTitlePlate" + c.Name, c.Bounds, PlateName(size.Width, size.Height, lit), colour: colour));
+        string colour = open ? "0.55 0.55 0.55 1"
+            : c.Enabled ? "1 1 1 1"
+            : "0.65 0.65 0.65 1";
+        art.Add(TitleMenu.ArtImage("TouchTitlePlate" + c.Name, c.Bounds, PlateName(size.Width, size.Height, lit && !open), colour: colour));
     }
 
     /// <summary>
@@ -159,7 +167,7 @@ sealed class TouchTitleMenu(PlayerInterface player)
     void AddCaption(List<UiControl> art, UiControl c, string caption, bool lit)
     {
         var ink = !c.Enabled ? TitleMenu.InkGreyed : lit ? TitleMenu.InkLit : TitleMenu.InkMain;
-        art.Add(TitleMenu.ArtText("TouchTitleLabel" + c.Name, c.Bounds, TitleMenu.UpperTr(caption), 28f * _artUnit, ink, "Center"));
+        art.Add(TitleMenu.ArtText("TouchTitleLabel" + c.Name, c.Bounds, TitleMenu.UpperTr(caption), CaptionSize * _artUnit, ink, "Center"));
     }
 
     /// <summary>
@@ -171,8 +179,8 @@ sealed class TouchTitleMenu(PlayerInterface player)
         var titleR = new UiRect(b.X, b.Y + 40f * u, b.Width, 50f * u);
         var lineR = new UiRect(b.X + 16f * u, b.Y + 96f * u, b.Width - 32f * u, 36f * u);
 
-        art.Add(TitleMenu.ArtText("TouchTitleContinue", titleR, TitleMenu.UpperTr("CONTINUE"), 36f * u, TitleMenu.InkLit, "Center"));
-        art.Add(TitleMenu.ArtText("TouchTitleSaveLine", lineR, ContinueLine(), 22f * u, TitleMenu.InkMain, "Center"));
+        art.Add(TitleMenu.ArtText("TouchTitleContinue", titleR, TitleMenu.UpperTr("CONTINUE"), 42f * u, TitleMenu.InkLit, "Center"));
+        art.Add(TitleMenu.ArtText("TouchTitleSaveLine", lineR, ContinueLine(), 26f * u, TitleMenu.InkMain, "Center"));
     }
 
     /// <summary>
@@ -214,8 +222,10 @@ sealed class TouchTitleMenu(PlayerInterface player)
         foreach (var (width, height) in sizes)
         {
             int w = Math.Max(1, (int)MathF.Round(width * u)), h = Math.Max(1, (int)MathF.Round(height * u));
-            textures.SetImage(PlateName(width, height, lit: false), MenuArt.Plate(atlas, TitleMenu.PlateSkin, w, h, u, 0.76f, cornerRadius: 0), srgb: false);
-            textures.SetImage(PlateName(width, height, lit: true), MenuArt.Plate(atlas, TitleMenu.PlateSkin, w, h, u, 0.92f, cornerRadius: 0), srgb: false);
+            var plain = MenuArt.Plate(atlas, TitleMenu.PlateSkin, w, h, u, 0.76f, cornerRadius: 0);
+            var lit = MenuArt.Plate(atlas, TitleMenu.PlateSkin, w, h, u, 0.92f, cornerRadius: 0);
+            textures.SetImage(PlateName(width, height, lit: false), plain, srgb: false);
+            textures.SetImage(PlateName(width, height, lit: true), lit, srgb: false);
         }
 
         _artUnit = u;

@@ -39,7 +39,7 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins 
 With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/Title`), in the same units and anchors:
 
 - Left column, 503 wide: CONTINUE (176 tall, the newest save's name and the local time it was written under it; only while that save
-  exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer and while the panel it opens is open (LOAD GAME for Import too).
+  exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer; while the panel it opens is open (LOAD GAME for Import too) its caption is lit on a darkened plate.
 - Bottom right row: CREDITS, FEEDBACK, EXIT (219x103). FEEDBACK is the feedback button, moved from the top right; during play the touch HUD
   does not show it (the menu button stands there), nor does the title while its New game, Load, Import or Multiplayer window is open.
 - New game, Load and Import open touch panels in the box right of the column (design x 812 to 2372, y 50 to 1030; `TouchPanelKit`) in
@@ -50,7 +50,7 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
   description on paper, then ADVANCED OPTIONS, CANCEL, BEGIN. The custom start generator is not offered.
 - Load (`TouchLoadPanel`): LOAD and IMPORT tabs over one list of every save, newest first, 126 a row with name and local time; a tap
   selects, a drag scrolls (`TouchDragScroll`: a press that moves more than 14 units is a drag and selects nothing). LOAD has the
-  selected save's screenshot and the Reset squad positions tick; IMPORT has the five import ticks (only Relations live for a save older
+  selected save's screenshot, cropped to fill its frame, and the Reset squad positions tick; IMPORT has the five import ticks (only Relations live for a save older
   than 0.90.0) and ADVANCED OPTIONS. Saving, folders, search and deleting stay in the PC dialog, which the touch UI still shows for Save.
 - ADVANCED OPTIONS turns the panel into the PC dialogs' world settings (`MeitouDifficultyPanel`) at twice their size, with DONE.
 - The plates are baked from Button1Skin per size and unit (`MenuArt.Plate`); the title's own buttons stay as the invisible hit targets.

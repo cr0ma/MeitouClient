@@ -139,8 +139,9 @@ internal sealed class TouchLoadPanel : IDisposable
     #region Opening and closing
 
     /// <summary>
-    /// The panel opened on <paramref name="screen"/>, changed tab, or closed (empty): the ticks go back to their defaults and the list to
-    /// its top; a panel that opens selects the newest save, a change of tab keeps the selection, and a closed panel lets its screenshot go.
+    /// The panel opened on <paramref name="screen"/>, changed tab, or closed (empty): the ticks go back to their defaults; a panel that
+    /// opens selects the newest save with the list at its top, a change of tab keeps the selection and where the list stands, and a closed
+    /// panel lets its screenshot go.
     /// </summary>
     void OnShown(KitCanvas canvas, PlayerInterface player, string screen)
     {
@@ -155,8 +156,10 @@ internal sealed class TouchLoadPanel : IDisposable
             return;
         }
 
+        if (_shown.Length > 0 && player.Frontend.SelectedSlot is not null) return;
+
         canvas.Input.SetScroll(IdScroll, 0f);
-        if (_shown.Length == 0 || player.Frontend.SelectedSlot is null) player.Frontend.SelectedSlot = Saves(player).FirstOrDefault();
+        player.Frontend.SelectedSlot = Saves(player).FirstOrDefault();
     }
 
     /// <summary>
@@ -318,7 +321,7 @@ internal sealed class TouchLoadPanel : IDisposable
         var shotR = new UiRect(r.X + 5f * u, r.Y, r.Width - 10f * u, tickR.Y - TouchPanelKit.Gap * u - r.Y);
 
         _preview.Poll(canvas, player.Frontend.SelectedSlot);
-        _preview.Draw(canvas, player.Frontend.SelectedSlot, shotR, 2f * u);
+        _preview.Draw(canvas, player.Frontend.SelectedSlot, shotR, 2f * u, fill: true);
         if (TouchPanelKit.Tick(canvas, KitMotion.Id(TickScope), tickR, Loc.Tr(TickCaptions[0]), _ticks[0])) _ticks[0] = !_ticks[0];
     }
 

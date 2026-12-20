@@ -107,9 +107,10 @@ internal sealed class SavePreview : IDisposable
     }
 
     /// <summary>
-    /// Draws the 16:9 screenshot preview frame on the right card (showing <c>meitou-screenshot.png</c> when available).
+    /// Draws the screenshot preview frame (showing <c>meitou-screenshot.png</c> when available): the whole picture letterboxed, or with
+    /// <paramref name="fill"/> its middle covering the frame.
     /// </summary>
-    public void Draw(KitCanvas canvas, SaveSlot? slot, UiRect r, float s)
+    public void Draw(KitCanvas canvas, SaveSlot? slot, UiRect r, float s, bool fill = false)
     {
         var t = canvas.Tokens;
         canvas.Renderer.Rect(r, UiTokens.Rgba(10, 8, 7, 0.92f), 5f * s, t.PlateRim, 1.2f * s);
@@ -123,6 +124,12 @@ internal sealed class SavePreview : IDisposable
         if (_previewSampled is { } sampled && _previewW > 0 && _previewH > 0)
         {
             var inner = new UiRect(r.X + 2f * s, r.Y + 2f * s, r.Width - 4f * s, r.Height - 4f * s);
+            if (fill)
+            {
+                canvas.Renderer.Texture(sampled, inner, CoverUv(inner), Vector4.One, radius: 3f * s);
+                return;
+            }
+
             float scale = MathF.Min(inner.Width / _previewW, inner.Height / _previewH);
             float dw = _previewW * scale;
             float dh = _previewH * scale;
@@ -137,6 +144,17 @@ internal sealed class SavePreview : IDisposable
                 ? Loc.Tr("Loading preview...")
                 : Loc.Tr("No preview screenshot yet");
         canvas.DrawCenteredText(caption, r, 12f * s, t.GreyedBright);
+    }
+
+    /// <summary>
+    /// The part of the screenshot, as UV bounds, that covers <paramref name="box"/> whole: its middle, cropped at the sides or at top and
+    /// bottom to the box's proportions.
+    /// </summary>
+    Vector4 CoverUv(UiRect box)
+    {
+        float picture = (float)_previewW / _previewH, wanted = box.Width / box.Height;
+        float across = MathF.Min(1f, wanted / picture), down = MathF.Min(1f, picture / wanted);
+        return new Vector4((1f - across) * 0.5f, (1f - down) * 0.5f, (1f + across) * 0.5f, (1f + down) * 0.5f);
     }
 
     /// <summary>
