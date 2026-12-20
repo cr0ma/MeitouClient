@@ -42,6 +42,11 @@ internal sealed class HudComposer : IDisposable
     public HudEditOverlay EditOverlay { get; } = new();
 
     /// <summary>
+    /// The HUD for a phone and fingers, drawn in place of the docks while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Touch.TouchHud _touchHud = new();
+
+    /// <summary>
     /// Animation smoother.
     /// </summary>
     readonly KitMotion _motion = new();
@@ -109,6 +114,22 @@ internal sealed class HudComposer : IDisposable
     /// Native Meitou Load &amp; Import Game dialog (rendered when <c>"load"</c> or <c>"import"</c> is open in <see cref="UiMode.Meitou"/>).
     /// </summary>
     readonly Title.MeitouLoadDialog _loadDialog = new();
+
+    /// <summary>
+    /// The Esc menu for a phone and fingers, drawn in place of <see cref="_pauseMenu"/>'s while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Touch.TouchPauseMenu _touchPauseMenu = new();
+
+    /// <summary>
+    /// The new game panel for a phone and fingers, drawn in place of <see cref="_newGameDialog"/> while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Title.TouchNewGamePanel _touchNewGame = new();
+
+    /// <summary>
+    /// The load and import panel for a phone and fingers, drawn in place of <see cref="_loadDialog"/> (which keeps saving) while
+    /// <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Title.TouchLoadPanel _touchLoad = new();
 
     /// <summary>
     /// Native Meitou Multiplayer window (rendered while the title's Multiplayer window is open in <see cref="UiMode.Meitou"/>).
@@ -185,6 +206,12 @@ internal sealed class HudComposer : IDisposable
     /// True while a native Meitou frontend modal dialog (<c>new-game</c>, <c>load</c>, <c>import</c>) is open and not covered by a message box.
     /// </summary>
     bool _frontendDialogActive;
+
+    /// <summary>
+    /// A touch front-end panel stands beside the title's menu (<see cref="Title.TouchPanelKit.BesideMenu"/>): it takes the keys a dialog
+    /// would, but not the presses outside its plate.
+    /// </summary>
+    bool _touchPanelBesideMenu;
 
     /// <summary>
     /// Reusable edit-mode dock list (zero per-frame allocation).
@@ -484,6 +511,7 @@ internal sealed class HudComposer : IDisposable
         if (HardHidden(player) && !EditOverlay.Active)
         {
             _squad.ForgetTiles();
+            _touchHud.ForgetTiles();
             _buildTransition = player.Build.Active ? 1f : 0f;
             return;
         }
@@ -504,18 +532,7 @@ internal sealed class HudComposer : IDisposable
 
         var cfg = Config;
         bool vignette = cfg?.HudVignette ?? true;
-        bool cleanBars = string.Equals(cfg?.HudBarStyle, "clean", StringComparison.OrdinalIgnoreCase);
-        bool colourBars = string.Equals(cfg?.HudBarColours, "colour", StringComparison.OrdinalIgnoreCase);
-        bool katana = cfg?.HudKatanaDecor ?? true;
-        bool statHairlines = cfg?.HudStatHairlines ?? true;
-        bool effectiveStats = cfg?.HudEffectiveStats ?? true;
         bool solidSquad = string.Equals(cfg?.HudSquadBackground, "solid", StringComparison.OrdinalIgnoreCase);
-        string squadTabs = cfg?.HudSquadTabs ?? "bottom";
-        string squadAlign = cfg?.HudSquadAlign ?? "center";
-        string squadVAlign = cfg?.HudSquadVAlign ?? "center";
-        string squadPortraitEdge = cfg?.HudSquadPortraitEdge ?? "fade";
-        bool squadStatusIcons = cfg?.HudSquadStatusIcons ?? false;
-        RunSpeedLabelMode runSpeedLabels = cfg?.RunSpeedLabels ?? RunSpeedLabelMode.IconAndText;
 
         _canvas.Tokens = ThemeTokens;
         float baseScale = ComputeBaseScale(width, height, player.InterfaceScale);
@@ -531,7 +548,7 @@ internal sealed class HudComposer : IDisposable
             _renderer.PushOpacity(hudVis);
         }
 
-        if (vignette && !solidSquad) _canvas.Vignette(width, height);
+        if (vignette && !solidSquad && !player.TouchUi) _canvas.Vignette(width, height);
 
         var layout = Layout;
         _banners.DrawBackdrop(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale);
@@ -547,6 +564,57 @@ internal sealed class HudComposer : IDisposable
         ulong themeHash = (uint)HashCode.Combine(
             System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_canvas.Tokens),
             baseScale, player.FontSize, Loc.Language.Code, _input.BlockedByWindow);
+
+        if (player.TouchUi)
+        {
+            _squad.ForgetTiles();
+            _touchHud.Draw(_canvas, player, width, height, _portraitAtlas, _portraitAtlasW, _portraitAtlasH);
+        }
+        else
+        {
+            _touchHud.ForgetTiles();
+            DrawDocks(player, layout, width, height, baseScale, cacheAllowed, themeHash, ctx);
+        }
+
+        bool pausedDrawn = _pauseMenu.DrawPausedBanner(_canvas, player, layout.GetOrCreate(HudLayoutConfig.PausedBannerId),
+            width, height, baseScale, editPreview: EditOverlay.Active);
+        _banners.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale,
+            pausedDrawn ? _pauseMenu.LastBannerBounds : default);
+        _chat.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.ChatId), width, height, baseScale, editPreview: EditOverlay.Active);
+        _voiceHud.Draw(_canvas, player, _chat.LastBounds, width, height, baseScale);
+
+        // Mod-registered HUD docks
+        ModHost.DrawDocks(_canvas, _modCanvas, ctx, layout, width, height, baseScale);
+
+        if (sliding)
+        {
+            _renderer.PopOpacity();
+            _renderer.PopOffset();
+        }
+
+        _input.BlockedByWindow = prevBlocked;
+        if (flush) _renderer.Flush(target);
+    }
+
+    /// <summary>
+    /// Draws the HUD's built-in docks: the inspector, the squad dock between it and the command dock, the command dock and the outpost card.
+    /// </summary>
+    void DrawDocks(PlayerInterface player, HudLayoutConfig layout, int width, int height, float baseScale, bool cacheAllowed, ulong themeHash,
+        MeitouHudContext ctx)
+    {
+        var cfg = Config;
+        bool cleanBars = string.Equals(cfg?.HudBarStyle, "clean", StringComparison.OrdinalIgnoreCase);
+        bool colourBars = string.Equals(cfg?.HudBarColours, "colour", StringComparison.OrdinalIgnoreCase);
+        bool katana = cfg?.HudKatanaDecor ?? true;
+        bool statHairlines = cfg?.HudStatHairlines ?? true;
+        bool effectiveStats = cfg?.HudEffectiveStats ?? true;
+        bool solidSquad = string.Equals(cfg?.HudSquadBackground, "solid", StringComparison.OrdinalIgnoreCase);
+        string squadTabs = cfg?.HudSquadTabs ?? "bottom";
+        string squadAlign = cfg?.HudSquadAlign ?? "center";
+        string squadVAlign = cfg?.HudSquadVAlign ?? "center";
+        string squadPortraitEdge = cfg?.HudSquadPortraitEdge ?? "fade";
+        bool squadStatusIcons = cfg?.HudSquadStatusIcons ?? false;
+        RunSpeedLabelMode runSpeedLabels = cfg?.RunSpeedLabels ?? RunSpeedLabelMode.IconAndText;
 
         Action<UiRect, bool>? modInspector = ModHost.HasInspectorSections ? (r, bldg) => ModHost.DrawInspectorSections(_modCanvas, ctx, r, bldg) : null;
         Action<Meitou.Simulation.CharacterSnapshot, UiRect>? modPortrait = ModHost.HasPortraitOverlays ? (m, r) => ModHost.DrawPortraitOverlays(_modCanvas, ctx, m, r) : null;
@@ -575,24 +643,6 @@ internal sealed class HudComposer : IDisposable
         _outpost.Draw(_canvas, player, outpostPlacement, width, height, baseScale);
         if (outpostPlacement.Collapsed != outpostWasCollapsed && Config is { } outpostCfg && outpostCfg.HudLayout is null)
             outpostCfg.HudLayout = _defaultLayout.Clone();
-        bool pausedDrawn = _pauseMenu.DrawPausedBanner(_canvas, player, layout.GetOrCreate(HudLayoutConfig.PausedBannerId),
-            width, height, baseScale, editPreview: EditOverlay.Active);
-        _banners.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale,
-            pausedDrawn ? _pauseMenu.LastBannerBounds : default);
-        _chat.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.ChatId), width, height, baseScale, editPreview: EditOverlay.Active);
-        _voiceHud.Draw(_canvas, player, _chat.LastBounds, width, height, baseScale);
-
-        // Mod-registered HUD docks
-        ModHost.DrawDocks(_canvas, _modCanvas, ctx, layout, width, height, baseScale);
-
-        if (sliding)
-        {
-            _renderer.PopOpacity();
-            _renderer.PopOffset();
-        }
-
-        _input.BlockedByWindow = prevBlocked;
-        if (flush) _renderer.Flush(target);
     }
 
     /// <summary>
@@ -696,6 +746,44 @@ internal sealed class HudComposer : IDisposable
     }
 
     /// <summary>
+    /// Draws the Esc menu, or with <see cref="PlayerInterface.TouchUi"/> the touch one; true when drawn.
+    /// </summary>
+    bool DrawPauseMenu(PlayerInterface player, int width, int height, float baseScale) =>
+        player.TouchUi ? _touchPauseMenu.Draw(_canvas, player, width, height) : _pauseMenu.Draw(_canvas, player, width, height, baseScale);
+
+    /// <summary>
+    /// Draws the new game dialog, or with <see cref="PlayerInterface.TouchUi"/> the touch panel; true when drawn.
+    /// </summary>
+    bool DrawNewGame(PlayerInterface player, int width, int height) =>
+        player.TouchUi ? _touchNewGame.Draw(_canvas, player, width, height) : _newGameDialog.Draw(_canvas, player, width, height);
+
+    /// <summary>
+    /// Draws the load, import and save dialog; with <see cref="PlayerInterface.TouchUi"/> the touch panel loads and imports, and the dialog
+    /// is left the save window. True when drawn.
+    /// </summary>
+    bool DrawLoad(PlayerInterface player, int width, int height)
+    {
+        if (!player.TouchUi) return _loadDialog.Draw(_canvas, player, width, height);
+
+        bool drewPanel = _touchLoad.Draw(_canvas, player, width, height);
+        return drewPanel || _loadDialog.Draw(_canvas, player, width, height);
+    }
+
+    /// <summary>
+    /// A key for the load, import and save dialog, or for the touch panel standing in for it; true when taken.
+    /// </summary>
+    bool LoadKey(PlayerInterface player, Key key) =>
+        player.TouchUi && !player.FaithfulScreens.IsOpen("save")
+            ? _touchLoad.HandleKey(player, _input, key)
+            : _loadDialog.HandleKey(player, _input, key);
+
+    /// <summary>
+    /// A key for the new game dialog, or for the touch panel standing in for it; true when taken.
+    /// </summary>
+    bool NewGameKey(PlayerInterface player, Key key) =>
+        player.TouchUi ? _touchNewGame.HandleKey(player, _input, key) : _newGameDialog.HandleKey(player, _input, key);
+
+    /// <summary>
     /// Draws native Meitou frontend modal dialogs, NPC dialogue, context menu, and message box above the title menu and in-game HUD.
     /// </summary>
     public void DrawFrontendLayer(PlayerInterface player, GpuTexture? target, int width, int height, IReadOnlyList<UiControl> controls,
@@ -703,9 +791,11 @@ internal sealed class HudComposer : IDisposable
     {
         _lastPlayer = player;
         bool messageOpen = player.FaithfulScreens.IsOpen("message");
+        bool startOrLoad = player.FaithfulScreens.IsOpen("new-game") || player.FaithfulScreens.IsOpen("load")
+            || player.FaithfulScreens.IsOpen("import");
+        _touchPanelBesideMenu = player.UiVisible && startOrLoad && Title.TouchPanelKit.BesideMenu(player);
         bool hasDialog = player.UiVisible
-            && (player.FaithfulScreens.IsOpen("menu") || player.FaithfulScreens.IsOpen("new-game")
-                || player.FaithfulScreens.IsOpen("load") || player.FaithfulScreens.IsOpen("import")
+            && (player.FaithfulScreens.IsOpen("menu") || startOrLoad && !_touchPanelBesideMenu
                 || player.FaithfulScreens.IsOpen("save") || player.FaithfulScreens.IsOpen("dialogue")
                 || player.FaithfulScreens.IsOpen("file") || player.MultiplayerDialog.IsOpen || player.HostMenu.IsOpen
                 || player.Players.IsOpen || messageOpen);
@@ -727,9 +817,9 @@ internal sealed class HudComposer : IDisposable
         bool drewDialogue = _dialogueWindow.Draw(_canvas, player, width, height, baseScale, _portraitAtlas, _portraitAtlasW, _portraitAtlasH);
         // The feedback screenshot's frame leaves the game menu and what it opens out (FeedbackPanel.HiddenInShot), as the classic screens do.
         var feedback = player.FeedbackPanel;
-        bool drewPause = !feedback.HiddenInShot("menu") && _pauseMenu.Draw(_canvas, player, width, height, baseScale);
-        bool drewNewGame = !feedback.HiddenInShot("new-game") && _newGameDialog.Draw(_canvas, player, width, height);
-        bool drewLoad = !feedback.HiddenInShot("load") && _loadDialog.Draw(_canvas, player, width, height);
+        bool drewPause = !feedback.HiddenInShot("menu") && DrawPauseMenu(player, width, height, baseScale);
+        bool drewNewGame = !feedback.HiddenInShot("new-game") && DrawNewGame(player, width, height);
+        bool drewLoad = !feedback.HiddenInShot("load") && DrawLoad(player, width, height);
         bool drewMultiplayer = _multiplayerWindow.Draw(_canvas, player, width, height);
         bool drewHostMenu = _hostMenuWindow.Draw(_canvas, player, width, height);
         bool drewPlayers = _playersWindow.Draw(_canvas, player, width, height);
@@ -922,7 +1012,7 @@ internal sealed class HudComposer : IDisposable
     /// The squad dock member whose portrait was drawn under screen point <paramref name="p"/> last frame; null over none, or where the overlay
     /// layer (floating mod panels, Edit Mode) covers it.
     /// </summary>
-    public Simulation.CharacterId? SquadMemberAt(Vector2 p) => ContainsOverlay(p) ? null : _squad.MemberAt(p);
+    public Simulation.CharacterId? SquadMemberAt(Vector2 p) => ContainsOverlay(p) ? null : _squad.MemberAt(p) ?? _touchHud.MemberAt(p);
 
     /// <summary>Feeds a mouse press; returns true if consumed by the native HUD, frontend dialog, or build gizmo.</summary>
     public bool MouseDown(MouseButton button, Vector2 p, bool shift, bool ctrl)
@@ -951,7 +1041,7 @@ internal sealed class HudComposer : IDisposable
     /// <summary>Feeds a key press; handles frontend modal dialogs, Edit Mode, gizmo drag cancel, Esc-closable mod panels, inline editing, and Tab focus.</summary>
     public bool KeyDown(Key key, bool ctrl, bool shift)
     {
-        if (_frontendDialogActive && _lastPlayer is { } player)
+        if ((_frontendDialogActive || _touchPanelBesideMenu) && _lastPlayer is { } player)
         {
             if (player.FaithfulScreens.IsOpen("message"))
             {
@@ -980,11 +1070,11 @@ internal sealed class HudComposer : IDisposable
                 return _input.OnKey(key, ctrl, shift);
 
             if ((player.FaithfulScreens.IsOpen("load") || player.FaithfulScreens.IsOpen("import") || player.FaithfulScreens.IsOpen("save"))
-                && _loadDialog.HandleKey(player, _input, key))
+                && LoadKey(player, key))
                 return true;
 
             if (player.FaithfulScreens.IsOpen("new-game")
-                && _newGameDialog.HandleKey(player, _input, key))
+                && NewGameKey(player, key))
                 return true;
 
             if (player.MultiplayerDialog.IsOpen && _multiplayerWindow.HandleKey(player, _input, key)) return true;
@@ -1261,6 +1351,7 @@ internal sealed class HudComposer : IDisposable
     public void Dispose()
     {
         _loadDialog.Dispose();
+        _touchLoad.Dispose();
         _renderer.Dispose();
     }
 }

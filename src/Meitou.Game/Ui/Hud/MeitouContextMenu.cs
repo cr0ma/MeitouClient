@@ -77,6 +77,7 @@ internal sealed class MeitouContextMenu
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
 
         float prevScale = canvas.Scale;
+        if (player.TouchUi) baseScale *= ContextMenuWindow.TouchScale / PlayerInterface.TouchWindowScale;
         canvas.Scale = baseScale;
         var ptr = player.Mouse;
         string? hoveredNow = null;

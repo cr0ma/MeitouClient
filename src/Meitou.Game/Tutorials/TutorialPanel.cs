@@ -331,8 +331,41 @@ sealed class TutorialPanel(PlayerInterface player)
             || !player.Viewer.Exists || player.CharacterEditor.EditorOpen)
             return;
 
-        AddTutorialLines(controls, manager.Active);
-        if (TutorialShown is not { } shown) return;
+        int first = controls.Count;
+
+        // With the touch UI the enlarged inventory windows take the screen's width, the list's place included.
+        if (!(player.TouchUi && player.InventoryWindows.AnyInventoryWindowOpen())) AddTutorialLines(controls, manager.Active);
+
+        if (TutorialShown is { } shown) AddTutorialWindow(controls, manager, shown);
+        if (player.TouchUi) DropBelowTouchBar(controls, first);
+    }
+
+    /// <summary>
+    /// With the touch HUD, moves the panel's controls (those from <paramref name="first"/> on) down so that the topmost starts under the
+    /// name card: the window grows upwards with its text and the interface is larger, so it would cover the card or leave the screen.
+    /// </summary>
+    void DropBelowTouchBar(List<UiControl> controls, int first)
+    {
+        if (controls.Count == first) return;
+
+        var frame = Ui.Hud.Touch.TouchFrame.For(player.Width, player.Height, player);
+        float top = (Ui.Hud.Touch.TouchTopBar.NameCardBottom + 8f) * frame.Unit;
+        float drop = top - controls.Skip(first).Min(c => c.Bounds.Y);
+        if (drop <= 0) return;
+
+        for (int i = first; i < controls.Count; i++)
+        {
+            var c = controls[i];
+            UiRect? clip = c.Clip is { } at ? at with { Y = at.Y + drop } : null;
+            controls[i] = c with { Bounds = c.Bounds with { Y = c.Bounds.Y + drop }, Clip = clip };
+        }
+    }
+
+    /// <summary>
+    /// The window of the open tutorial <paramref name="shown"/> at its page.
+    /// </summary>
+    void AddTutorialWindow(List<UiControl> controls, TutorialManager manager, int shown)
+    {
         var (title, pages) = TutorialCatalog.Items[shown];
         int page = Math.Clamp(manager.Pages[shown], 0, pages.Length - 1);
         bool last = page == pages.Length - 1;
@@ -345,7 +378,7 @@ sealed class TutorialPanel(PlayerInterface player)
         w.Text["DismissButton"] = "DISMISS";
         if (last) w.Hidden.Add("DismissButton");
         if (page == 0) w.Disabled.Add("PrevTutorialButton");
-        foreach (var c in MyGuiPresentation.Arrange(TutorialPanelLayout, player.Width, player.Height, w, player.UiResources.Layers))
+        foreach (var c in MyGuiPresentation.Arrange(TutorialPanelLayout!, player.Width, player.Height, w, player.UiResources.Layers))
         {
             string? argument = c.Name switch
             {
@@ -403,8 +436,10 @@ sealed class TutorialPanel(PlayerInterface player)
         // The layout's root is 250 x 25 in pixels; the list sizes it to the panel's width and the scaled line height (arrangeList).
         // Its children keep their pixel margins: NameButton stretches, CloseButton (Right VStretch) stays 27 px at the right end.
         if (key.Layout.Roots.FirstOrDefault() is { } root) b.Positions[root.Name] = new(0, 0, width, lineHeight);
-        b.Positions["NameButton"] = new(0, 0, width - 25, lineHeight);
-        b.Positions["CloseButton"] = new(width - 27, 0, 27, lineHeight);
+        // With the touch UI the close button is as wide as the line is high, a square a finger can hit and that holds its X (Meitou's).
+        float close = player.TouchUi ? MathF.Max(27, lineHeight) : 27;
+        b.Positions["NameButton"] = new(0, 0, width - close + 2, lineHeight);
+        b.Positions["CloseButton"] = new(width - close, 0, close, lineHeight);
         b.Text["NameButton"] = key.Title;
         string prefix = $"tutorial-{id}-";
         var line = new List<UiControl>();

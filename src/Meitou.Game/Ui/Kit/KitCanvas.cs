@@ -238,7 +238,7 @@ internal sealed class KitCanvas
     /// Draws a forged button plate: the raised skin brightening with <paramref name="hover"/>, the sunken one when <paramref name="sunk"/> (pressed or
     /// selected).
     /// </summary>
-    void ForgedPlate(UiRect drawR, float rad, float hover, bool hovered, bool sunk, bool danger, bool disabled)
+    internal void ForgedPlate(UiRect drawR, float rad, float hover, bool hovered, bool sunk, bool danger, bool disabled)
     {
         float bright = disabled ? 0.50f : (sunk ? 0.88f : 0.76f + 0.16f * hover);
         var tint = danger

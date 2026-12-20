@@ -43,7 +43,7 @@ internal sealed class CommandDock
     /// Stance toggles displayed in Column 2 with their localized tooltip keys, rebindable hotkeys and the original HUD widget whose tooltip text
     /// says what the toggle does.
     /// </summary>
-    static readonly (string Label, string Tip, CharacterOrders Order, InputAction Action, string Widget)[] Stances =
+    internal static readonly (string Label, string Tip, CharacterOrders Order, InputAction Action, string Widget)[] Stances =
     [
         ("BLOCK", "Block", CharacterOrders.Block, InputAction.ToggleBlock, "OrdersBlockButton"),
         ("HOLD", "Hold", CharacterOrders.Hold, InputAction.ToggleHold, "OrdersHoldButton"),
@@ -281,7 +281,7 @@ internal sealed class CommandDock
     /// <summary>
     /// Steps the viewed floor by <paramref name="step"/> from <paramref name="floor"/> with the level sound; the stepper goes no lower than floor 0.
     /// </summary>
-    static void StepFloor(PlayerInterface player, int floor, int step)
+    internal static void StepFloor(PlayerInterface player, int floor, int step)
     {
         if (step < 0 && floor <= 0) return;
 
@@ -297,16 +297,28 @@ internal sealed class CommandDock
     static void DrawSpeedPlate(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, UiRect r, float s)
     {
         canvas.Plate(r);
+        Span<UiRect> buttons = stackalloc UiRect[4];
+        for (int i = 0; i < 4; i++) buttons[i] = SpeedButtonRect(r, i, s);
+
+        DrawSpeedButtons(canvas, player, speedTag, buttons, s);
+    }
+
+    /// <summary>
+    /// Draws the four speed buttons (pause, then the play speeds) in <paramref name="buttons"/> with their clock votes; shared with the touch
+    /// HUD's speed row (<see cref="Touch.TouchTopBar"/>).
+    /// </summary>
+    internal static void DrawSpeedButtons(KitCanvas canvas, PlayerInterface player, SpeedButtonTag speedTag, ReadOnlySpan<UiRect> buttons, float s)
+    {
         var sim = player.Session.Simulation;
         int activeIdx = sim.IsPaused ? 0 : Math.Clamp(sim.StepOf(sim.Speed) + 1, 1, 3);
         var clock = player.Session.CurrentSnapshot.Clock;
         int forced = ClockVotes.ForcedButton(clock);
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < buttons.Length; i++)
         {
             var voters = ClockVotes.NamesAt(clock, i);
             var votes = new SpeedVotes(voters, i == forced, ClockVotes.Tip(clock, voters, player.MayForceSpeed));
-            DrawSpeedButton(canvas, player, speedTag, SpeedButtonRect(r, i, s), i, i == activeIdx, votes, s);
+            DrawSpeedButton(canvas, player, speedTag, buttons[i], i, i == activeIdx, votes, s);
         }
     }
 
@@ -584,7 +596,7 @@ internal sealed class CommandDock
             bool isOn = (orders & order) != 0;
             if (canvas.StanceToggle(KitMotion.Id(0x340u, i), stanceR, Loc.Tr(label), isOn, disabled: !hasSelected,
                 tooltip: HudHotkeyTips.For(canvas, stanceR, player, Loc.Tr(tipKey), action, hudWidget: widget)))
-                player.Say(new OrdersCommand(player.SelectedIds(), order) { Tick = player.Session.CommandTick });
+                ToggleStance(player, order);
             y += rowH + gap;
         }
 
@@ -612,9 +624,9 @@ internal sealed class CommandDock
         var rightR = new UiRect(runR.X + runR.Width - 3f * s - arrowW, ay, arrowW, arrowW);
 
         if (canvas.ForgedButton(KitMotion.Id(0x348u, 0), leftR, "<", disabled: !hasSelected, fontSize: 10f, uppercase: false, tooltip: runTip))
-            player.Say(new RunSpeedCommand(player.SelectedIds(), -1) { Tick = player.Session.CommandTick });
+            StepRunSpeed(player, -1);
         if (canvas.ForgedButton(KitMotion.Id(0x348u, 1), rightR, ">", disabled: !hasSelected, fontSize: 10f, uppercase: false, tooltip: runTip))
-            player.Say(new RunSpeedCommand(player.SelectedIds(), 1) { Tick = player.Session.CommandTick });
+            StepRunSpeed(player, 1);
 
         var midR = new UiRect(leftR.X + leftR.Width + 2f * s, runR.Y, rightR.X - (leftR.X + leftR.Width) - 4f * s, runR.Height);
         if (hasSelected) CycleRunSpeedOnLabel(canvas, player, midR, runTip);
@@ -630,7 +642,7 @@ internal sealed class CommandDock
         if (!clicked && !rightClicked) return;
 
         player.InterfaceSounds.Sound("General_Click");
-        player.Say(new RunSpeedCommand(player.SelectedIds(), clicked ? 1 : -1) { Tick = player.Session.CommandTick });
+        StepRunSpeed(player, clicked ? 1 : -1);
     }
 
     /// <summary>
@@ -714,7 +726,7 @@ internal sealed class CommandDock
             selected: own?.Body?.RescueJob == true, disabled: !hasSelected, fontSize: 11f,
             tooltip: HudHotkeyTips.For(canvas, rescueR, player, Loc.Tr("Rescue"), InputAction.Rescue, hudWidget: "OrdersRescueButton")))
         {
-            player.Say(new RescueJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.CommandTick });
+            ToggleRescue(player, canvas.Input.ShiftHeld);
         }
 
         var medicR = new UiRect(r.X + padX + actW + actGap, actY, actW, actH);
@@ -722,7 +734,7 @@ internal sealed class CommandDock
             selected: own?.Body?.MedicJob == true, disabled: !hasSelected, fontSize: 11f,
             tooltip: HudHotkeyTips.For(canvas, medicR, player, Loc.Tr("Medic"), InputAction.Medic, hudWidget: "OrdersMedicButton")))
         {
-            player.Say(new MedicJobCommand(player.SelectedIds(), canvas.Input.ShiftHeld) { Tick = player.Session.CommandTick });
+            ToggleMedic(player, canvas.Input.ShiftHeld);
         }
 
         var prospectR = new UiRect(r.X + padX + (actW + actGap) * 2f, actY, actW, actH);
@@ -927,9 +939,33 @@ internal sealed class CommandDock
     #region Helpers
 
     /// <summary>
+    /// Toggles stance <paramref name="order"/> on the selection.
+    /// </summary>
+    internal static void ToggleStance(PlayerInterface player, CharacterOrders order) =>
+        player.Say(new OrdersCommand(player.SelectedIds(), order) { Tick = player.Session.CommandTick });
+
+    /// <summary>
+    /// Steps the selection's run speed mode forward (<paramref name="step"/> 1) or back (-1).
+    /// </summary>
+    internal static void StepRunSpeed(PlayerInterface player, int step) =>
+        player.Say(new RunSpeedCommand(player.SelectedIds(), step) { Tick = player.Session.CommandTick });
+
+    /// <summary>
+    /// Orders the selection to rescue; <paramref name="asJob"/> (Shift held) as a lasting job.
+    /// </summary>
+    internal static void ToggleRescue(PlayerInterface player, bool asJob) =>
+        player.Say(new RescueJobCommand(player.SelectedIds(), asJob) { Tick = player.Session.CommandTick });
+
+    /// <summary>
+    /// Orders the selection to heal; <paramref name="asJob"/> (Shift held) as a lasting job.
+    /// </summary>
+    internal static void ToggleMedic(PlayerInterface player, bool asJob) =>
+        player.Say(new MedicJobCommand(player.SelectedIds(), asJob) { Tick = player.Session.CommandTick });
+
+    /// <summary>
     /// The shown name of a run speed mode, in the order of <see cref="OrdersPanel.RunSpeedIcons"/>.
     /// </summary>
-    static string RunLabel(int speedIdx) => speedIdx switch
+    internal static string RunLabel(int speedIdx) => speedIdx switch
     {
         0 => Loc.Tr("WALK"),
         1 => Loc.Tr("JOG"),
@@ -940,7 +976,7 @@ internal sealed class CommandDock
     /// <summary>
     /// Toggles the overview screen on <paramref name="tab"/> (closes if already on that tab, else opens and selects it).
     /// </summary>
-    static void ToggleOverviewTab(PlayerInterface player, int tab)
+    internal static void ToggleOverviewTab(PlayerInterface player, int tab)
     {
         if (player.FaithfulScreens.IsOpen("overview") && player.FaithfulScreens.GetTab("overview", "TabsMain") == tab)
         {

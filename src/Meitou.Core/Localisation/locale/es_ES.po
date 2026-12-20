@@ -6582,6 +6582,15 @@ msgstr "Con"
 msgid "SQD"
 msgstr "ESC"
 
+msgid "HLP"
+msgstr "AYU"
+
+msgid "ORD"
+msgstr "ORD"
+
+msgid "MANAGE"
+msgstr "GESTIONAR"
+
 msgid "WIKI"
 msgstr "WIKI"
 

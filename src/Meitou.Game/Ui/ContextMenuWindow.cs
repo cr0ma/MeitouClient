@@ -1085,25 +1085,51 @@ sealed class ContextMenuWindow(PlayerInterface player)
     /// A mouse button let go while the menu is open (<c>FUN_1407a7f10</c>, <c>FUN_1407ac8c0</c>): a verb row under the cursor gives its order,
     /// whichever button it is (the row's release handler tests none), and the menu closes. The menu opens on the held command button and closes when
     /// that button is let go, so the right release always ends it; a left release over a row acts, elsewhere nothing (the menu stays while the
-    /// command button is held). True when the event was the menu's.
+    /// command button is held). True when the event was the menu's. With the touch HUD the menu outlives its hold (<see cref="TouchRelease"/>).
     /// </summary>
     internal bool ContextMenuRelease(MouseButton button, Vector2 p)
     {
         if (OpenMenu is null) return false;
 
         var row = player.UiVisible ? MyGuiPresentation.HitTest(player.ArrangeUi(), p.X, p.Y) : null;
+        bool liftedHold = player.TouchUi && button == MouseButton.Right;
 
-        if (row is { Action: "meitou:context" })
+        if (row is { Action: "meitou:context" } && !liftedHold)
         {
             player.InterfaceSounds.SoundForAction("context", row.Argument);
             ContextAction(row.Argument);
             return true;
         }
 
+        if (player.TouchUi) return TouchRelease(button);
+
         if (button != MouseButton.Right)
             return false;   // another button's release still ends what its press began (a drag, a window move)
 
         CloseContextMenu();
+        return true;
+    }
+
+    /// <summary>
+    /// How much taller the menu's title and rows, and larger their text, are with the touch HUD: a row about 94 pixels on a 1080 pixel high
+    /// screen, the touch HUD's button height (Meitou's).
+    /// </summary>
+    internal const float TouchScale = 2.4f;
+
+    /// <summary>
+    /// How much wider the menu is with the touch HUD.
+    /// </summary>
+    const float TouchWidthScale = 1.7f;
+
+    /// <summary>
+    /// A release beside the rows with the touch HUD (Meitou's: a finger cannot hold the command button and point at a row): the long press
+    /// that opened the menu ends and the menu stays, whatever lies under the finger; a later tap on a row gives it
+    /// (<see cref="ContextMenuRelease"/>) and a tap anywhere else closes the menu. Always the menu's event: no press began anything while it
+    /// was open (<c>PlayerInterface.LeftDown</c>).
+    /// </summary>
+    bool TouchRelease(MouseButton button)
+    {
+        if (button == MouseButton.Left) CloseContextMenu();
         return true;
     }
 
@@ -1148,7 +1174,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         if (OpenMenu is not { } menu) return;
 
-        float w = MathF.Max(200, player.Width * 0.125f);
+        float w = MathF.Max(200, player.Width * 0.125f) * (player.TouchUi ? TouchWidthScale : 1f);
         float x = Math.Clamp(menu.At.X + 12, 0, Math.Max(0, player.Width - w));
         if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, "context-", "");
         if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, "context-beside-", BesideRow);
@@ -1162,7 +1188,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         // Kenshi_ContextMenu: Root 0.125 x 0.0685 of the screen for the title and one option, the title 47.3 % of that height, an option the rest; in
         // an option the button at x 0.0208 w 0.7917 and the Value box at x 0.8125 w 0.1875, both y 0.0513 h 0.8974.
-        float full = MathF.Max(64, player.Height * 0.0685185f);
+        float full = MathF.Max(64, player.Height * 0.0685185f) * (player.TouchUi ? TouchScale : 1f);
         float titleH = full * 0.472973f, optionH = full - titleH, h = titleH + optionH * menu.Verbs.Count + 6;
         float y = Math.Clamp(menu.At.Y, 0, Math.Max(0, player.Height - h));
         var ink = new Vector4(0.86f, 0.82f, 0.71f, 1);

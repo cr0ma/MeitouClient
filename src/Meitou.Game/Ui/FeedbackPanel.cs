@@ -302,13 +302,17 @@ sealed class FeedbackPanel(PlayerInterface player)
 
     /// <summary>
     /// The button at the top right, over everything; left out of the feedback screenshot and while the form is open, and during play when
-    /// <see cref="PlayerInterface.FeedbackButtonInPlay"/> is off unless the title or the game menu is open.
+    /// <see cref="PlayerInterface.FeedbackButtonInPlay"/> is off unless the title or the game menu is open. With the touch HUD it is in the
+    /// title menu's bottom row and not shown during play.
     /// </summary>
     internal void AddFeedbackButton(List<UiControl> controls)
     {
         _feedbackButtonBounds = default;
         if (ButtonLayout is null || ShotWithoutMenus || player.FaithfulScreens.IsOpen(FeedbackScreen)) return;
         if (!player.FeedbackButtonInPlay && !player.TitleOpen && !player.FaithfulScreens.IsOpen("menu")) return;
+
+        // The touch HUD's menu button stands at the top right during play: the button shows on the title only, in the menu's bottom row.
+        if (player.TouchUi && (!player.TitleOpen || TitleDialogOpen())) return;
 
         float scale = player.UiScale;
         float w = 150 * scale;
@@ -324,10 +328,20 @@ sealed class FeedbackPanel(PlayerInterface player)
 
         var b = new UiBindings();
         b.Positions[FeedbackButton] = _feedbackButtonBounds = new(right - w - 8 * scale, 8 * scale, w, h);
+        if (player.TouchUi) b.Positions[FeedbackButton] = _feedbackButtonBounds = player.TitleMenu.TouchFeedbackBox();
         b.Text[FeedbackButton] = FrontendScreens.UpperCaption("Feedback");
         b.Actions[FeedbackButton] = "feedback-open";
         controls.AddRange(MyGuiPresentation.Arrange(ButtonLayout, player.Width, player.Height, b, player.UiResources.Layers));
     }
+
+    /// <summary>
+    /// Whether one of the title's dialogs is open: with the touch title menu they stand over the bottom row the button is in.
+    /// </summary>
+    bool TitleDialogOpen() =>
+        player.FaithfulScreens.IsOpen("new-game")
+        || player.FaithfulScreens.IsOpen("load")
+        || player.FaithfulScreens.IsOpen("import")
+        || player.FaithfulScreens.IsOpen(Multiplayer.MultiplayerLayouts.DialogScreen);
 
     /// <summary>
     /// A press on the feedback button, before anything else (it is over every screen): taken, the release over it opens the form

@@ -520,9 +520,16 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal float UiScale => Height / 1080f * InterfaceScale;
 
     /// <summary>
-    /// An inventory cell's dimensions from the loaded skin, scaled with the interface.
+    /// An inventory cell's dimensions from the loaded skin, scaled with the interface; larger with <see cref="TouchUi"/>
+    /// (<see cref="Ui.InventoryLayout.TouchCellScale"/>).
     /// </summary>
-    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale);
+    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale * (_touchUi ? InventoryLayout.TouchCellScale() : 1f));
+
+    /// <summary>
+    /// How much larger than the rest of the interface an inventory cell is with <see cref="TouchUi"/>: the most that lets two character
+    /// windows (<see cref="InventoryGeometry.ArrangeForTouch"/>) stand side by side on a phone held sideways, for looting and trading.
+    /// </summary>
+    internal const float TouchCellScale = 1.3f;
 
     /// <summary>
     /// An inventory cell's width in pixels.
@@ -544,9 +551,14 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     float _fontSize = KenshiFontSize.DefaultSetting;
 
     /// <summary>
-    /// The value behind <see cref="InterfaceScale"/>.
+    /// The Interface scale setting (<see cref="InterfaceSetting"/>).
     /// </summary>
     float _interfaceScale = 1;
+
+    /// <summary>
+    /// The value behind <see cref="TouchUi"/>.
+    /// </summary>
+    bool _touchUi;
 
     /// <summary>
     /// The "Show damage floaters" option. Off hides the damage numbers only: the original's texts (a pick roll, a stealth knock-out, "Ate", a machine
@@ -566,6 +578,37 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     /// (<see cref="Ui.Kit.KitMotion.Instant"/>, the settings window's <see cref="Settings.MenuMotion"/>, the title menu's hovers).
     /// </summary>
     public bool NoAnimations { get; set; }
+
+    /// <summary>
+    /// <c>--touch-ui</c>: the Meitou HUD is laid out for a phone and fingers (<see cref="Ui.Hud.Touch.TouchHud"/>) in place of its docks.
+    /// </summary>
+    public bool TouchUi
+    {
+        get => _touchUi;
+        set
+        {
+            _touchUi = value;
+            if (UiPainter is not null) UiPainter.InterfaceScale = InterfaceScale;
+        }
+    }
+
+    /// <summary>
+    /// <c>--touch-safe-inset</c>: the strip in pixels at the left and at the right edge that the touch HUD and title keep free, for a
+    /// phone's camera hole; both edges, since the phone can be held either way round.
+    /// </summary>
+    public float TouchSafeInset { get; set; }
+
+    /// <summary>
+    /// How much larger than the Interface scale setting asks the interface is with <see cref="TouchUi"/>, so that the windows the touch HUD
+    /// opens (inventory, stats, build, trade, messages) are sized for fingers on a phone. The touch HUD and the touch title lay themselves
+    /// out by <see cref="InterfaceSetting"/> instead.
+    /// </summary>
+    internal const float TouchWindowScale = 1.6f;
+
+    /// <summary>
+    /// The Interface scale setting itself, without what <see cref="TouchUi"/> adds to <see cref="InterfaceScale"/>.
+    /// </summary>
+    internal float InterfaceSetting => _interfaceScale;
 
     /// <summary>
     /// The lockpick pointer's chance label shows 0 below the minimum pick chance, as the Pick Lock row does (<see cref="UserConfig.FixLockpickLabel"/>);
@@ -678,15 +721,16 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     }
 
     /// <summary>
-    /// The Interface scale setting: the UI's size over the window height's own (1 = 100%; applied to the painter once it exists).
+    /// The interface's size over the window height's own (applied to the painter once it exists): set to the Interface scale setting
+    /// (1 = 100%), and read back <see cref="TouchWindowScale"/> times that with <see cref="TouchUi"/>.
     /// </summary>
     public float InterfaceScale
     {
-        get => _interfaceScale;
+        get => _interfaceScale * (_touchUi ? TouchWindowScale : 1f);
         set
         {
             _interfaceScale = value;
-            if (UiPainter is not null) UiPainter.InterfaceScale = value;
+            if (UiPainter is not null) UiPainter.InterfaceScale = InterfaceScale;
         }
     }
 

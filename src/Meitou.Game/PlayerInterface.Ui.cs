@@ -417,7 +417,7 @@ sealed partial class PlayerInterface
         {
             Mode = UiMode,
             FontSizeSetting = _fontSize,
-            InterfaceScale = _interfaceScale,
+            InterfaceScale = InterfaceScale,
         };
 
         // The screens' pictures are read ahead (the overview's map is 43 MB), so that opening a screen only uploads them.
@@ -1704,7 +1704,7 @@ sealed partial class PlayerInterface
     /// <summary>
     /// The F1 key and the HLP button share one handler: toggle the Tutorials window (FUN_1406e1f20; ui-screens.md).
     /// </summary>
-    void ToggleHelpWindow()
+    internal void ToggleHelpWindow()
     {
         if (FaithfulScreens.IsOpen("tutorials"))
             FaithfulScreens.Close("tutorials");
@@ -2201,15 +2201,18 @@ sealed partial class PlayerInterface
         if (FaithfulScreens.IsOpen("title") && FaithfulScreens.OpenScreens.Count == 1)
         {
             Frontend.ShowCredits = false;
-            ScreenAction?.Invoke(new("menu", "ExitGameButton", "exit"));
+
+            // Meitou's, with the touch UI: a phone's back gesture is made by accident far more easily than a key is pressed.
+            if (TouchUi) Confirm("EXIT", "Are you sure you want to exit?", RaiseExit);
+            else RaiseExit();
+
             return true;
         }
 
         // The editor stays under the game menu (the original's Esc in the editor; it has no cancel: CONFIRM closes it).
         if (CharacterEditor.EditorOpen && FaithfulScreens.OpenScreens[^1] == "editor")
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
             UpdateMenuPause();
             return true;
         }
@@ -2221,11 +2224,25 @@ sealed partial class PlayerInterface
         }
         else if (!FaithfulScreens.Escape())
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
         }
         UpdateMenuPause();
         return true;
+    }
+
+    /// <summary>
+    /// Leaves the game from the title, as its Exit button does.
+    /// </summary>
+    void RaiseExit() => ScreenAction?.Invoke(new("menu", "ExitGameButton", "exit"));
+
+    /// <summary>
+    /// Opens what Esc opens with nothing left to close: the Meitou UI's settings window, which carries the game menu's entries; the game
+    /// menu itself in the faithful UI and with <see cref="TouchUi"/>, whose menu is a panel of its own (<c>TouchPauseMenu</c>).
+    /// </summary>
+    void OpenGameMenu()
+    {
+        if (UiMode == UiMode.Meitou && !TouchUi && OpenOptions is not null) OpenOptions();
+        else FaithfulScreens.Open("menu");
     }
 
     /// <summary>

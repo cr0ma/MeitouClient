@@ -141,17 +141,25 @@ internal sealed class MeitouPauseMenu
     #region Escape Pause Menu
 
     /// <summary>
-    /// Draws the centered Meitou Escape Pause Menu when <c>"menu"</c> is open (and not covered by a child Save/Load/New Game dialog);
-    /// returns <see langword="true"/> when drawn.
+    /// Whether the Esc menu shows: the <c>menu</c> screen is open in play and none of the windows it opens (new game, load, import, save) is.
     /// </summary>
-    public bool Draw(KitCanvas canvas, PlayerInterface player, float viewportW, float viewportH, float baseScale)
+    internal static bool IsOpen(PlayerInterface player)
     {
         bool childDialogOpen = player.FaithfulScreens.IsOpen("new-game")
             || player.FaithfulScreens.IsOpen("load")
             || player.FaithfulScreens.IsOpen("import")
             || player.FaithfulScreens.IsOpen("save");
-        bool isOpen = player.UiVisible && !player.TitleOpen && !player.HideHudForSettings
+        return player.UiVisible && !player.TitleOpen && !player.HideHudForSettings
             && player.FaithfulScreens.IsOpen("menu") && !childDialogOpen;
+    }
+
+    /// <summary>
+    /// Draws the centered Meitou Escape Pause Menu when <c>"menu"</c> is open (and not covered by a child Save/Load/New Game dialog);
+    /// returns <see langword="true"/> when drawn.
+    /// </summary>
+    public bool Draw(KitCanvas canvas, PlayerInterface player, float viewportW, float viewportH, float baseScale)
+    {
+        bool isOpen = IsOpen(player);
 
         _openProgress = canvas.Motion.Advance(_openProgress, isOpen ? 0.14f : -0.10f);
         if (_openProgress <= 0.001f) return false;
@@ -229,7 +237,7 @@ internal sealed class MeitouPauseMenu
     /// <summary>
     /// The menu's buttons for <paramref name="player"/>: Save, Load and New game only where the game is the player's own, not a multiplayer one.
     /// </summary>
-    static (string Widget, string Label, bool Danger, bool DividerBefore)[] ShownItems(PlayerInterface player)
+    internal static (string Widget, string Label, bool Danger, bool DividerBefore)[] ShownItems(PlayerInterface player)
     {
         var items = player.Frontend.CanRestart ? RestartItems
             : player.HostMenu.Offered ? ServerItems
@@ -261,11 +269,14 @@ internal sealed class MeitouPauseMenu
     /// <summary>
     /// Dispatches a pause menu button click through the existing frontend action pipeline (preserving sounds, dialogs, and exit confirmation).
     /// </summary>
-    static void Trigger(PlayerInterface player, string widget)
+    internal static void Trigger(PlayerInterface player, string widget)
     {
         var e = new MyGuiEvent("menu", widget, widget);
         player.InterfaceSounds.SoundForScreen(e);
         player.Frontend.HandleFrontendAction(e);
+
+        // The button acts while drawing, after the frame's pause was worked out with the menu still open: RESUME must lift it now.
+        player.UpdateMenuPause();
     }
 
     #endregion

@@ -121,6 +121,8 @@ sealed class InventoryGeometry
     {
         bindings.FitWindowToViewport = false;
         bindings.Positions[Root.Widget.Name] = Root.Bounds;
+        foreach (var widget in _left) bindings.HiddenWidgets.Add(widget);
+
         BindChildren(Root, bindings);
     }
 
@@ -149,6 +151,127 @@ sealed class InventoryGeometry
         main.Move(main.Bounds.X, main.Bounds.Y + delta);
         if (_named.TryGetValue("InventoryMainTitle", out var title)) title.Move(title.Bounds.X, title.Bounds.Y + delta);
     }
+
+    #region Touch arrangement
+
+    /// <summary>
+    /// The touch arrangement's measures in cells: the margin round the content, a label's height, the gap between columns, a button's height,
+    /// the data panel column's width and the data panel's height, the widths of the Arrange button and of the belt's label.
+    /// </summary>
+    const float TouchMargin = 0.5f, TouchLabel = 0.6f, TouchGap = 0.5f, TouchButton = 1.1f, TouchDataWidth = 4.8f, TouchDataHeight = 6f,
+        TouchArrangeWidth = 5f, TouchBeltLabel = 4f;
+
+    /// <summary>
+    /// The belt slot's left edge in cells in the touch arrangement, the backpack's five cells ending on it.
+    /// </summary>
+    const float TouchBeltX = 16f;
+
+    /// <summary>
+    /// The widgets the touch arrangement leaves out (the data panel's box when compact); <see cref="Bind"/> hides them.
+    /// </summary>
+    readonly List<MyGuiWidget> _left = [];
+
+    /// <summary>
+    /// Rearranges the character window for the touch UI's larger cells (Meitou's; docs/touch-hud.md "Inventory"): wider than tall, so that it
+    /// fits a phone held sideways. Top row: the main grid with Arrange under it, armour over boots over the bag and limbs buttons, head
+    /// over shirt over legs, the data panel. Bottom row: both weapon slots, the backpack, the belt. <paramref name="compact"/> leaves the
+    /// data panel out, so that two windows and a bag fit side by side.
+    /// <paramref name="cell"/> is a cell's size, <paramref name="cells"/> a slot's size in cells, <paramref name="main"/> the main grid's.
+    /// </summary>
+    internal void ArrangeForTouch(Vector2 cell, Func<string, (int Width, int Height)> cells, (int Width, int Height) main, bool compact)
+    {
+        if (!_named.TryGetValue("main", out var mainNode) || ParentOf(Root, mainNode) is not { } content) return;
+
+        float x2 = TouchMargin + main.Width + TouchGap, x3 = x2 + 4 + TouchGap, x4 = x3 + 4 + TouchGap;
+        float mainBottom = 0.3f + TouchLabel + main.Height;
+        float lower = MathF.Max(mainBottom + 0.25f + TouchButton, 12.5f) + 0.3f;
+        float width = compact ? TouchBeltX + 2.25f : x4 + TouchDataWidth + TouchMargin;
+        var size = new Vector2(width, lower + TouchLabel + 4 + TouchMargin) * cell;
+
+        // The window grows by what its content lacks, so the frame and caption keep their sizes; the content stretches with it.
+        Root.Resize(Root.Bounds.Width + size.X - content.Bounds.Width, Root.Bounds.Height + size.Y - content.Bounds.Height);
+        content.Resize(size.X, size.Y);
+
+        Slot("main", "InventoryMainTitle", TouchMargin, 0.3f, main, cell);
+        Put("ArrangeButton", TouchMargin + (main.Width - TouchArrangeWidth) * 0.5f, mainBottom + 0.25f, TouchArrangeWidth, TouchButton, cell);
+        Slot("armour", "lbArmor", x2, 0.3f, cells("armour"), cell);
+        Slot("boots", "lbBoots", x2, 7.1f, cells("boots"), cell);
+        Slot("head", "lbHead", x3, 0.3f, cells("head"), cell);
+        Slot("shirt", "lbShirt", x3, 4.1f, cells("shirt"), cell);
+        Slot("legs", "lbPants", x3, 6.9f, cells("legs"), cell);
+        Put("OpenBagButton", x2, 10f, 4, TouchButton, cell);
+        Put("LimbsButton", x2, 11.25f, 4, TouchButton, cell);
+        PutDataPanel(x4, 0.4f, cell, compact);
+
+        Slot("back", "lbWeapon1", TouchMargin, lower, cells("back"), cell);
+        Slot("hip", "lbWeapon2", TouchMargin, lower + 2.7f, cells("hip"), cell);
+        Slot("backpack_attach", "lbBackpack", TouchBeltX - 5.25f, lower, cells("backpack_attach"), cell);
+        Slot("belt", null, TouchBeltX, lower, cells("belt"), cell);
+        Put("lbBelt", TouchBeltX + (2 - TouchBeltLabel) * 0.5f, lower, TouchBeltLabel, TouchLabel, cell);
+    }
+
+    /// <summary>
+    /// Puts the slot <paramref name="name"/>, <paramref name="cells"/> large, with its label <paramref name="label"/> over it, the label's
+    /// top left at (<paramref name="x"/>, <paramref name="y"/>) cells.
+    /// </summary>
+    void Slot(string name, string? label, float x, float y, (int Width, int Height) cells, Vector2 cell)
+    {
+        if (label is not null) Put(label, x, y, cells.Width, TouchLabel, cell);
+        Put(name, x, y + TouchLabel, cells.Width, cells.Height, cell);
+    }
+
+    /// <summary>
+    /// Gives the widget <paramref name="name"/> the box (<paramref name="x"/>, <paramref name="y"/>, <paramref name="width"/>,
+    /// <paramref name="height"/>) in cells; a layout without it (a replaced one) is left as it is.
+    /// </summary>
+    void Put(string name, float x, float y, float width, float height, Vector2 cell)
+    {
+        if (!_named.TryGetValue(name, out var node)) return;
+
+        node.Resize(width * cell.X, height * cell.Y);
+        node.Move(x * cell.X, y * cell.Y);
+    }
+
+    /// <summary>
+    /// The node under <paramref name="from"/> that holds <paramref name="child"/>: the window's content sits under its skin's client piece.
+    /// </summary>
+    internal static Node? ParentOf(Node from, Node child)
+    {
+        if (from.Children.Contains(child)) return from;
+
+        foreach (var node in from.Children)
+        {
+            if (ParentOf(node, child) is { } found) return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Puts the data panel's box at (<paramref name="x"/>, <paramref name="y"/>) cells, the panel keeping its share of the box; or leaves
+    /// it out with <paramref name="leaveOut"/>.
+    /// </summary>
+    void PutDataPanel(float x, float y, Vector2 cell, bool leaveOut)
+    {
+        if (!_named.TryGetValue("datapanel", out var panel)) return;
+        if (ParentOf(Root, panel) is not { } box) return;
+
+        if (leaveOut)
+        {
+            _left.Add(box.Widget);
+            return;
+        }
+
+        float across = TouchDataWidth * cell.X / MathF.Max(1f, box.Bounds.Width);
+        float down = TouchDataHeight * cell.Y / MathF.Max(1f, box.Bounds.Height);
+        var inner = panel.Bounds;
+        box.Resize(TouchDataWidth * cell.X, TouchDataHeight * cell.Y);
+        box.Move(x * cell.X, y * cell.Y);
+        panel.Resize(inner.Width * across, inner.Height * down);
+        panel.Move(inner.X * across, inner.Y * down);
+    }
+
+    #endregion
 
     /// <summary>
     /// Writes each child position, including anonymous panels and template pieces, relative to its final parent.

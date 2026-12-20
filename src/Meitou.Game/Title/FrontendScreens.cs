@@ -1427,15 +1427,19 @@ sealed class FrontendScreens(PlayerInterface player)
     {
         if (_starts.Count == 0) return;
 
-        var start = _starts[_startIndex];
-        AddDatapanel(controls, "DescriptionPanel",
-        [
-            (Loc.Tr("Difficulty:"), ShownText.Record(start.Id, start.Difficulty, "difficulty")),
-            (Loc.Tr("Cash:"), "c." + start.Money.ToString(CultureInfo.InvariantCulture)),
-            (Loc.Tr("Play Style:"), ShownText.Record(start.Id, start.Style, "style")),
-            (ShownText.Record(start.Id, start.Description, "description"), ""),
-        ], lastWraps: true, rows: 40);
+        AddDatapanel(controls, "DescriptionPanel", StartLines(_starts[_startIndex]), lastWraps: true, rows: 40);
     }
+
+    /// <summary>
+    /// The lines of <paramref name="start"/> as label and value: difficulty, cash, play style, then its description as a label alone.
+    /// </summary>
+    internal static (string Label, string Value)[] StartLines(NewGameStart start) =>
+    [
+        (Loc.Tr("Difficulty:"), ShownText.Record(start.Id, start.Difficulty, "difficulty")),
+        (Loc.Tr("Cash:"), "c." + start.Money.ToString(CultureInfo.InvariantCulture)),
+        (Loc.Tr("Play Style:"), ShownText.Record(start.Id, start.Style, "style")),
+        (ShownText.Record(start.Id, start.Description, "description"), ""),
+    ];
 
     /// <summary>
     /// The selected save's lines in the info box (FUN_14047e780): its date, the CAMERA's version ("Ancient" when it has none), faction name, money,

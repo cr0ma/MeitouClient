@@ -7009,6 +7009,15 @@ msgstr "Cst"
 msgid "SQD"
 msgstr "ESQ"
 
+msgid "HLP"
+msgstr "AJU"
+
+msgid "ORD"
+msgstr "ORD"
+
+msgid "MANAGE"
+msgstr "GERENCIAR"
+
 msgid "WIKI"
 msgstr "WIKI"
 

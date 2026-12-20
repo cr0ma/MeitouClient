@@ -176,34 +176,9 @@ internal sealed class MeitouLoadDialog : IDisposable
     CancellationTokenSource? _metaScanCts;
 
     /// <summary>
-    /// Folder path whose screenshot preview is currently loaded or decoding.
+    /// The selected save's screenshot.
     /// </summary>
-    string? _previewFolder;
-
-    /// <summary>
-    /// Modified timestamp of <see cref="_previewFolder"/> so overwritten saves reload their screenshot.
-    /// </summary>
-    DateTime _previewModified;
-
-    /// <summary>
-    /// Background PNG decode task for the currently selected save's preview screenshot.
-    /// </summary>
-    Task<RgbaImage?>? _previewDecodeTask;
-
-    /// <summary>
-    /// Uploaded GPU texture for the currently selected save's preview screenshot; null when none.
-    /// </summary>
-    GpuTexture? _previewTexture;
-
-    /// <summary>
-    /// Sampled view of <see cref="_previewTexture"/>.
-    /// </summary>
-    SampledTexture? _previewSampled;
-
-    /// <summary>
-    /// Natural pixel dimensions of <see cref="_previewTexture"/>.
-    /// </summary>
-    int _previewW, _previewH;
+    readonly SavePreview _preview = new();
 
     /// <summary>
     /// Open/close animation progress (<c>0..1</c>).
@@ -363,7 +338,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         canvas.Renderer.PushOpacity(ease);
         canvas.Plate(winR, canvas.Tokens.RadiusCard, dropShadow: true);
 
-        PollPreviewTexture(canvas, player.Frontend.SelectedSlot);
+        _preview.Poll(canvas, player.Frontend.SelectedSlot);
 
         DrawHeader(canvas, player, winR, s);
 
@@ -452,7 +427,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         _importModal.Close();
         _subModals.Close(input);
         _metaScanCts?.Cancel();
-        ClearPreviewTexture();
+        _preview.Clear();
     }
 
     /// <summary>
@@ -508,69 +483,6 @@ internal sealed class MeitouLoadDialog : IDisposable
                 }
             }
         }, cts.Token);
-    }
-
-    /// <summary>
-    /// Keeps the preview GPU texture synchronized with <paramref name="selected"/>, decoding PNGs asynchronously on a worker thread.
-    /// </summary>
-    void PollPreviewTexture(KitCanvas canvas, SaveSlot? selected)
-    {
-        if (selected is null || !selected.Writable)
-        {
-            if (_previewFolder is not null) ClearPreviewTexture();
-            return;
-        }
-
-        if (!string.Equals(_previewFolder, selected.Folder, StringComparison.OrdinalIgnoreCase)
-            || _previewModified != selected.ModifiedUtc)
-        {
-            ClearPreviewTexture();
-            _previewFolder = selected.Folder;
-            _previewModified = selected.ModifiedUtc;
-
-            string? path = SaveCatalog.ScreenshotPath(selected);
-            if (path is not null)
-            {
-                _previewDecodeTask = Task.Run(() =>
-                {
-                    try
-                    {
-                        return TextureLoader.LoadImage(File.ReadAllBytes(path));
-                    }
-                    catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException or NotSupportedException)
-                    {
-                        return null;
-                    }
-                });
-            }
-        }
-
-        if (_previewDecodeTask is { IsCompleted: true } task)
-        {
-            _previewDecodeTask = null;
-            if (task.IsCompletedSuccessfully && task.Result is { Width: > 0, Height: > 0 } image)
-            {
-                var (tex, sampled) = canvas.Renderer.CreateRgbaTexture(image, "SavePreview");
-                _previewTexture = tex;
-                _previewSampled = sampled;
-                _previewW = image.Width;
-                _previewH = image.Height;
-            }
-        }
-    }
-
-    /// <summary>
-    /// Releases the currently uploaded preview screenshot texture.
-    /// </summary>
-    void ClearPreviewTexture()
-    {
-        _previewFolder = null;
-        _previewModified = default;
-        _previewDecodeTask = null;
-        _previewTexture?.Dispose();
-        _previewTexture = null;
-        _previewSampled = null;
-        _previewW = _previewH = 0;
     }
 
     #endregion
@@ -1138,7 +1050,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         // 16:9 screenshot preview box.
         float shotH = MathF.Round(innerW * 9f / 16f);
         var shotR = new UiRect(r.X + pad, curY, innerW, shotH);
-        DrawScreenshotFrame(canvas, slot, shotR, s);
+        _preview.Draw(canvas, slot, shotR, s);
         curY += shotH + 9f * s;
 
         if (slot is null)
@@ -1232,39 +1144,6 @@ internal sealed class MeitouLoadDialog : IDisposable
         if (seconds is not { } played) return "-";
 
         return Loc.Tr("{1} h {2} m", played / 3600, played % 3600 / 60);
-    }
-
-    /// <summary>
-    /// Draws the 16:9 screenshot preview frame on the right card (showing <c>meitou-screenshot.png</c> when available).
-    /// </summary>
-    void DrawScreenshotFrame(KitCanvas canvas, SaveSlot? slot, UiRect r, float s)
-    {
-        var t = canvas.Tokens;
-        canvas.Renderer.Rect(r, UiTokens.Rgba(10, 8, 7, 0.92f), 5f * s, t.PlateRim, 1.2f * s);
-
-        if (slot is null)
-        {
-            canvas.DrawCenteredText(Loc.Tr("No save selected"), r, 12f * s, t.GreyedBright);
-            return;
-        }
-
-        if (_previewSampled is { } sampled && _previewW > 0 && _previewH > 0)
-        {
-            var inner = new UiRect(r.X + 2f * s, r.Y + 2f * s, r.Width - 4f * s, r.Height - 4f * s);
-            float scale = MathF.Min(inner.Width / _previewW, inner.Height / _previewH);
-            float dw = _previewW * scale;
-            float dh = _previewH * scale;
-            var dst = new UiRect(inner.X + (inner.Width - dw) * 0.5f, inner.Y + (inner.Height - dh) * 0.5f, dw, dh);
-            canvas.Renderer.Texture(sampled, dst, new Vector4(0f, 0f, 1f, 1f), Vector4.One, radius: 3f * s);
-            return;
-        }
-
-        string caption = !slot.Writable
-            ? Loc.Tr("Original Kenshi save")
-            : _previewDecodeTask is not null
-                ? Loc.Tr("Loading preview...")
-                : Loc.Tr("No preview screenshot yet");
-        canvas.DrawCenteredText(caption, r, 12f * s, t.GreyedBright);
     }
 
     /// <summary>
@@ -1718,7 +1597,7 @@ internal sealed class MeitouLoadDialog : IDisposable
         _metaScanCts?.Cancel();
         _metaScanCts?.Dispose();
         _metaScanCts = null;
-        ClearPreviewTexture();
+        _preview.Clear();
     }
 
     #endregion

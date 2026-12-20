@@ -6585,6 +6585,15 @@ msgstr "Стр"
 msgid "SQD"
 msgstr "ОТР"
 
+msgid "HLP"
+msgstr "СПР"
+
+msgid "ORD"
+msgstr "ПРК"
+
+msgid "MANAGE"
+msgstr "УПРАВЛЕНИЕ"
+
 msgid "WIKI"
 msgstr "ВИКИ"
 
