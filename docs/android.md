@@ -107,13 +107,19 @@ A hardware keyboard's characters, erase, Enter, arrows, Home, End and Tab go the
 ### Multiplayer
 
 The Multiplayer window works as on the desktop ([host and join](replication.md#host-and-join)), less Steam: the app has the `INTERNET`
-permission, and the Host page offers UDP and TCP (`HostTransports.All`). Join connects in the game's process. Host cannot start the game's
+permission, asks at start for Android 17's `ACCESS_LOCAL_NETWORK` (players on the same Wi-Fi), and the Host page offers UDP and TCP
+(`HostTransports.All`). The build writes its commit into the assembly's metadata (`MeitouRevisionInMetadata`; a server refuses a client
+whose commit is unknown). Join connects in the game's process. Host cannot start the game's
 executable, so `MainActivity` sets `GameRelaunch.ServerStarter`: `AndroidHostedServer` starts `ServerService`, declared in the app's own
 `:server` process (the build adds a runtime provider for it), with the server's command line, its environment, `KENSHI_PATH` and the data
 folder in the intent, and binds it with `BIND_IMPORTANT` so the system keeps that process as it keeps the game's. The service runs
 `Program.Run` on a 16 MB thread after Harmony's platform, writes the exit code to `server.exit` in the data folder and ends its process; the
 server's `server.log` is beside `log.txt` there (`GameLog.Folder`). The server is seen through the process list (`<app>:server`) and that file,
 and ended with `Process.killProcess`. The command line a relaunch reads is `Program.Run`'s (`Relaunch.Arguments`), not the process's.
+
+**Verified** on the Pixel 9 (GrapheneOS, the app's Network and nearby-devices permissions granted, a desktop client on a PC on the same
+Wi-Fi): Host with a new game over UDP started the `:server` process and the phone joined it as host; the PC client joined the phone's
+address and its character showed on the phone; Main menu from the host saved the game and the `:server` process ended.
 
 ### The window
 

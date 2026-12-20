@@ -62,6 +62,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         };
         SetContentView(view);
         UseServerProcess();
+        AskLocalNetwork();
         UseWholeScreen();
         OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackGesture());
         UseDataFolder();
@@ -78,6 +79,18 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     {
         var context = ApplicationContext ?? this;
         Meitou.Game.Multiplayer.GameRelaunch.ServerStarter = (arguments, environment) => AndroidHostedServer.Start(context, arguments, environment);
+    }
+
+    /// <summary>
+    /// The local network permission (Android 17), without which a server or player on the same Wi-Fi cannot be reached: asked once at start
+    /// while not granted.
+    /// </summary>
+    void AskLocalNetwork()
+    {
+        const string permission = "android.permission.ACCESS_LOCAL_NETWORK";
+        if (Build.VERSION.SdkInt < (BuildVersionCodes)37 || CheckSelfPermission(permission) == Permission.Granted) return;
+
+        RequestPermissions([permission], 1);
     }
 
     /// <summary>
