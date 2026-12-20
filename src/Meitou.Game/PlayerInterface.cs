@@ -520,9 +520,16 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal float UiScale => Height / 1080f * InterfaceScale;
 
     /// <summary>
-    /// An inventory cell's dimensions from the loaded skin, scaled with the interface.
+    /// An inventory cell's dimensions from the loaded skin, scaled with the interface; <see cref="TouchCellScale"/> times larger with
+    /// <see cref="TouchUi"/>.
     /// </summary>
-    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale);
+    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale * (_touchUi ? TouchCellScale : 1f));
+
+    /// <summary>
+    /// How much larger than the rest of the interface an inventory cell is with <see cref="TouchUi"/>: the most that lets two character
+    /// windows (<see cref="InventoryGeometry.ArrangeForTouch"/>) stand side by side on a phone held sideways, for looting and trading.
+    /// </summary>
+    internal const float TouchCellScale = 1.3f;
 
     /// <summary>
     /// An inventory cell's width in pixels.

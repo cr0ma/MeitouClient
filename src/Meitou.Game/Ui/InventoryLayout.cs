@@ -52,9 +52,20 @@ sealed class InventoryLayout(PlayerInterface player)
         // The stock human and animal layouts expect different widths for their equipment columns at the same cell size.
         int layoutWidth = WidthAtReferenceAspect(animal ? 1920 : 2048);
         var geometry = new InventoryGeometry(player.FaithfulScreens.Layout(id), layoutWidth, player.Height, player.InterfaceScale, player.UiScale);
-        if (!animal) geometry.FitCharacter(new(grid.Width * player.InventoryCell, grid.Height * player.InventoryCellHeight));
+        if (!animal) FitCharacterSections(geometry, grid);
 
         geometry.Bind(bindings);
+    }
+
+    /// <summary>
+    /// Fits a humanoid's window to its main grid: the stock layout with the grid's size, or with the touch UI its own arrangement.
+    /// </summary>
+    void FitCharacterSections(InventoryGeometry geometry, InventoryView grid)
+    {
+        if (player.TouchUi)
+            geometry.ArrangeForTouch(player.InventoryCellSize, InventoryCommands.SectionSize, (grid.Width, grid.Height));
+        else
+            geometry.FitCharacter(new(grid.Width * player.InventoryCell, grid.Height * player.InventoryCellHeight));
     }
 
     /// <summary>

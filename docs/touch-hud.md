@@ -39,6 +39,18 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale setting. 
 - The panels (orders, squad strip, the title's panels) are backed by the game's floating panel with its rusted corners
   (`Kenshi_FloatingPanelSkin`, nine-sliced with 44 unit corners; `TouchKit.Panel`).
 
+## Inventory
+
+With `--touch-ui` an inventory cell is 1.3 times the interface's (`PlayerInterface.TouchCellScale`; 52 pixels on a 1080 pixel high screen
+at 100%), in every inventory window. A humanoid's window is rearranged for it (`InventoryGeometry.ArrangeForTouch`), wider than tall,
+about 23 x 18 cells, so that two fit side by side on the phone for looting and trading:
+
+- top row: the main grid with ARRANGE under it; armour over boots; head over shirt over legs; the data panel over OPEN BAG and LIMBS;
+- bottom row: WEAPON I with WEAPON II under it, the backpack, the belt.
+
+The stock layout's widgets are moved, by name, so a mod's replaced layout keeps whatever it does not name the same. An animal's window
+and the container, trader and bench windows keep their layouts with the larger cells.
+
 ## Game menu
 
 The Esc menu (the back gesture) is `TouchPauseMenu` with `--touch-ui`: a panel 1060 units wide in the middle of the screen with the PAUSED
