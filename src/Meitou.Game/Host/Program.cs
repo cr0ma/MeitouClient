@@ -45,7 +45,6 @@ static class Program
         // The mod sync's child (Meitou.Steam.WorkshopSubscribeProcess): only subscribes to Workshop items, no log, window or game files.
         if (args is [WorkshopSubscribeProcess.Argument, _, _, ..]) return WorkshopSubscribeProcess.RunChild(args[1..]);
 
-        Relaunch.Remember(args);
         int exitCode = Run(args);
         SteamSession.Current?.Dispose();   // one started late, for a server joined from the title (SteamSession.StartOnlineLate)
         return Relaunch.RunPending(exitCode);
@@ -58,6 +57,7 @@ static class Program
     /// </summary>
     internal static int Run(string[] args)
     {
+        Relaunch.Remember(args);   // here, not in Main: Android starts the game through Run
         GameConsole.AttachToParent();
         // The launcher's settings description (package-release.ps1): no log, window or game files.
         if (args is ["--settings-schema", var schema]) return LauncherSchema.Write(schema);

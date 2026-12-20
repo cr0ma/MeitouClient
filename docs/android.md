@@ -95,6 +95,26 @@ before and after): a tap opens and closes the inventory from its button; a drag 
 character there and on a character opens its menu, which picks the row the finger is lifted on; a two-finger tap sends the character there;
 a 400 px two-finger drag across moves the ground 392 px; pinching out zooms in; a 60° twist turns the scene 60° the same way.
 
+### Typing
+
+`GameView` (the surface view) takes the system's on-screen keyboard: while a text field of the game takes the keys (`KeyboardFeed.TextWanted`,
+`GameLoop.TextFieldFocused` at each frame) the keyboard is shown, and hidden once none does; a tap brings it back after Back closed it. The keyboard
+is asked for plain text without suggestions (the visible-password variant: each character is committed as it is typed), no full-screen editor in
+landscape, Done as Enter. Committed text, erases and keys go through `KeyboardFeed` to the game loop, which plays them at each frame as a hardware
+keyboard's (`StepKeyboard`: the typed-character path, and a key down and up through `OnScreenKeyboard`, a keyboard with nothing held).
+A hardware keyboard's characters, erase, Enter, arrows, Home, End and Tab go the same way.
+
+### Multiplayer
+
+The Multiplayer window works as on the desktop ([host and join](replication.md#host-and-join)), less Steam: the app has the `INTERNET`
+permission, and the Host page offers UDP and TCP (`HostTransports.All`). Join connects in the game's process. Host cannot start the game's
+executable, so `MainActivity` sets `GameRelaunch.ServerStarter`: `AndroidHostedServer` starts `ServerService`, declared in the app's own
+`:server` process (the build adds a runtime provider for it), with the server's command line, its environment, `KENSHI_PATH` and the data
+folder in the intent, and binds it with `BIND_IMPORTANT` so the system keeps that process as it keeps the game's. The service runs
+`Program.Run` on a 16 MB thread after Harmony's platform, writes the exit code to `server.exit` in the data folder and ends its process; the
+server's `server.log` is beside `log.txt` there (`GameLog.Folder`). The server is seen through the process list (`<app>:server`) and that file,
+and ended with `Process.killProcess`. The command line a relaunch reads is `Program.Run`'s (`Relaunch.Arguments`), not the process's.
+
 ### The window
 
 The activity is landscape (either side), with the system bars hidden and the camera cutout drawn over. The Pixel 9's surface reports

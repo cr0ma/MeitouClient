@@ -1001,20 +1001,52 @@ sealed class GameLoop(GameHost host)
         kb.KeyUp += (keyboard, k, _) =>
         {
             if (_heldEditKey?.Key == k) _heldEditKey = null;
-            if (k is SilkKey.ShiftLeft or SilkKey.ShiftRight)
-            {
-                _shiftDown = false;
-                host.Player.SlowModifier = false;
-            }
-            host.Player.HeldModifiers = InputBindings.Modifiers(CtrlDown(keyboard), _shiftDown, AltDown(keyboard));
-            if (KeyMap.Map(k) is { } key)
-            {
-                host.Session.Input.SetKey(key, false);
-                host.Player.Build.BuildKeyUp(key);
-            }
-            if (_itemLabelGrab is { Active: true } && !ItemLabelModifierHeld()) _itemLabelGrab.Update(false);
+            OnKeyUp(keyboard, k);
         };
         TypedCharacters.Connect(_window, kb, OnKeyChar);
+    }
+
+    /// <summary>
+    /// A key comes up: Shift, the session's keys, the build mode's and the item labels' grab let go of it.
+    /// </summary>
+    void OnKeyUp(Silk.NET.Input.IKeyboard keyboard, SilkKey k)
+    {
+        if (k is SilkKey.ShiftLeft or SilkKey.ShiftRight)
+        {
+            _shiftDown = false;
+            host.Player.SlowModifier = false;
+        }
+        host.Player.HeldModifiers = InputBindings.Modifiers(CtrlDown(keyboard), _shiftDown, AltDown(keyboard));
+        if (KeyMap.Map(k) is { } key)
+        {
+            host.Session.Input.SetKey(key, false);
+            host.Player.Build.BuildKeyUp(key);
+        }
+        if (_itemLabelGrab is { Active: true } && !ItemLabelModifierHeld()) _itemLabelGrab.Update(false);
+    }
+
+    /// <summary>
+    /// Plays the on-screen keyboard's steps (<see cref="KeyboardFeed"/>) since the last frame, in order: a character as a typed one, a key down and
+    /// up at once; then tells the platform whether a text field takes the keys, so it shows or hides its keyboard.
+    /// </summary>
+    void StepKeyboard()
+    {
+        while (KeyboardFeed.TryTake(out var step))
+        {
+            if (step.Text is { } c) OnKeyChar(c);
+            else if (step.Key is { } k) PressOnScreenKey(k);
+        }
+
+        KeyboardFeed.TextWanted = TextFieldFocused();
+    }
+
+    /// <summary>
+    /// An on-screen keyboard's key through the keyboard's own path, down and up.
+    /// </summary>
+    void PressOnScreenKey(SilkKey k)
+    {
+        OnKeyDown(OnScreenKeyboard.Instance, k);
+        OnKeyUp(OnScreenKeyboard.Instance, k);
     }
 
     /// <summary>
@@ -1781,6 +1813,7 @@ sealed class GameLoop(GameHost host)
         host.DevConsoleHost.PumpPendingSay();
         StepControlPointer();
         StepTouch();
+        StepKeyboard();
         // Rotation over on Linux: the pointer is let go where it was locked, in the cursor mode it had before, and before its position is read
         // (still locked, GLFW reports its virtual position, and the pointer was drawn there for a frame). The next move starts afresh.
         if (_orbitAnchor is not null && !host.Input.MouseLook())

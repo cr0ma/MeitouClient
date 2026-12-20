@@ -36,11 +36,23 @@ static class GameRelaunch
     static readonly HashSet<string> ServerFlags = ["--low-end", "--utf8-names"], ServerValues = ["--texture-quality", "--mods-cfg"];
 
     /// <summary>
-    /// Starts the game again as a server: the options of this run a server needs and <paramref name="serverArguments"/>. Keeps <c>log.txt</c>
-    /// open here because a hosted server writes its own log file (<see cref="Host.GameConsole.LogNameVariable"/>).
+    /// Starts a hosted server where the game cannot start its own executable (Android: a process of the app's own); null: this executable is started.
+    /// Takes the server's command line and its environment as <see cref="StartServer"/> does.
     /// </summary>
-    public static Process? StartServer(IEnumerable<string> serverArguments, IReadOnlyDictionary<string, string?> environment) =>
-        StartProcess(ServerKeptArguments().Concat(serverArguments), environment, releaseLog: false);
+    public static Func<IReadOnlyList<string>, IReadOnlyDictionary<string, string?>, IHostedServer?>? ServerStarter { get; set; }
+
+    /// <summary>
+    /// Starts the game again as a server: the options of this run a server needs and <paramref name="serverArguments"/>, through
+    /// <see cref="ServerStarter"/> where one is set. Keeps <c>log.txt</c> open here because a hosted server writes its own log file
+    /// (<see cref="Host.GameConsole.LogNameVariable"/>).
+    /// </summary>
+    public static IHostedServer? StartServer(IEnumerable<string> serverArguments, IReadOnlyDictionary<string, string?> environment)
+    {
+        var arguments = ServerKeptArguments().Concat(serverArguments).ToList();
+        if (ServerStarter is { } starter) return starter(arguments, environment);
+
+        return StartProcess(arguments, environment, releaseLog: false) is { } process ? new HostedServerProcess(process) : null;
+    }
 
     /// <summary>
     /// The variable a game that should come back to its title is started with (the restart of a mod switch from the title): when it cannot connect it
@@ -93,9 +105,9 @@ static class GameRelaunch
     /// </summary>
     public static string? ValueOf(string name)
     {
-        var args = Environment.GetCommandLineArgs();
-        int at = Array.IndexOf(args, name);
-        return at >= 1 && at + 1 < args.Length ? args[at + 1] : null;
+        var args = Host.Relaunch.Arguments;
+        int at = args.ToList().IndexOf(name);
+        return at >= 0 && at + 1 < args.Count ? args[at + 1] : null;
     }
 
     /// <summary>
@@ -103,12 +115,12 @@ static class GameRelaunch
     /// </summary>
     internal static IEnumerable<string> KeptArguments()
     {
-        var args = Environment.GetCommandLineArgs();
-        for (int i = 1; i < args.Length; i++)
+        var args = Host.Relaunch.Arguments;
+        for (int i = 0; i < args.Count; i++)
         {
             string arg = args[i];
             if (DroppedWithValue.Contains(arg)) i++;
-            else if (arg == "--new-game" && i + 1 < args.Length && !args[i + 1].StartsWith('-')) i++;
+            else if (arg == "--new-game" && i + 1 < args.Count && !args[i + 1].StartsWith('-')) i++;
             else if (arg != "--new-game" && !Dropped.Contains(arg) && !Meitou.Join.JoinParser.IsLink(arg)) yield return arg;
         }
     }
@@ -142,11 +154,11 @@ static class GameRelaunch
     /// </summary>
     static IEnumerable<string> ServerKeptArguments()
     {
-        var args = Environment.GetCommandLineArgs();
-        for (int i = 1; i < args.Length; i++)
+        var args = Host.Relaunch.Arguments;
+        for (int i = 0; i < args.Count; i++)
         {
             if (ServerFlags.Contains(args[i])) yield return args[i];
-            else if (ServerValues.Contains(args[i]) && i + 1 < args.Length)
+            else if (ServerValues.Contains(args[i]) && i + 1 < args.Count)
             {
                 yield return args[i];
                 yield return args[++i];

@@ -51,21 +51,33 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     {
         base.OnCreate(savedInstanceState);
         Window?.AddFlags(WindowManagerFlags.KeepScreenOn);
-        var view = new SurfaceView(this);
+        var view = new GameView(this);
         view.Holder?.AddCallback(this);
         var gestures = new TouchGestures(view);
         view.Touch += (_, e) =>
         {
             if (e.Event is { } touch) gestures.Touch(touch);
+            if (e.Event?.ActionMasked == MotionEventActions.Up) view.Touched();
             e.Handled = true;
         };
         SetContentView(view);
+        UseServerProcess();
         UseWholeScreen();
         OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackGesture());
         UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
         FindGame();
         if (_game is { DrawsToWindow: false }) _game.Start(LaunchArguments);
+    }
+
+    /// <summary>
+    /// The Multiplayer window's Host starts its server in the app's own <c>:server</c> process (<see cref="AndroidHostedServer"/>): Android starts no
+    /// executable of the app's.
+    /// </summary>
+    void UseServerProcess()
+    {
+        var context = ApplicationContext ?? this;
+        Meitou.Game.Multiplayer.GameRelaunch.ServerStarter = (arguments, environment) => AndroidHostedServer.Start(context, arguments, environment);
     }
 
     /// <summary>

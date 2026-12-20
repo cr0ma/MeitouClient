@@ -3,5 +3,8 @@
   <!-- The renderers need Vulkan 1.3 (dynamic rendering, synchronization2, timeline semaphores: VulkanDevice.Unusable). -->
   <uses-feature android:name="android.hardware.vulkan.version" android:version="0x403000" android:required="true" />
   <uses-feature android:name="android.hardware.vulkan.level" android:version="1" android:required="false" />
+  <!-- Multiplayer: joining a server, and the hosted server's port (docs/android.md "Multiplayer"). -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
   <application android:label="MeitouClient" android:icon="@mipmap/appicon" android:largeHeap="true" android:hasFragileUserData="true" />
 </manifest>
