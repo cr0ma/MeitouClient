@@ -46,7 +46,7 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 ## Running the game
 
 `AndroidGame` starts the game when Kenshi's install is in the app's external files folder (`Android/data/<app id>/files/Kenshi`, with `data/`,
-`mods/`, `locale/` and the `.cfg` files copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
+`mods/`, `locale/`, the `.cfg` files and `kenshi_x64.exe` (the sound codebooks are read from it; without it there is no audio) copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
 saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--headless --new-game` (or the
 lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
 driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
