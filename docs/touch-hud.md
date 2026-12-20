@@ -45,15 +45,16 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale setting. 
 ## Inventory
 
 With `--touch-ui` an inventory cell is 1.3 times the interface's (`PlayerInterface.TouchCellScale`; 52 pixels on a 1080 pixel high screen
-at 100%), in every inventory window. A humanoid's window is rearranged for it (`InventoryGeometry.ArrangeForTouch`), wider than tall,
+at 100%), in every inventory window; less while an open bag has too many rows for the screen's height (a pack animal's 20:
+`InventoryLayout.TouchCellScale`). A humanoid's window is rearranged for it (`InventoryGeometry.ArrangeForTouch`), wider than tall,
 about 23 x 18 cells:
 
 - top row: the main grid with ARRANGE under it; armour over boots over OPEN BAG and LIMBS; head over shirt over legs; the data panel;
 - bottom row: WEAPON I with WEAPON II under it, the backpack, the belt.
 
-While the windows stand in a row (looting, a linked container) the window is compact: without the data panel, 19 cells wide. A row that
+While the windows stand in a row (looting, a linked container, trading) the window is compact: without the data panel, 18.25 cells wide. A row that
 would leave the screen is moved left to end on it; one wider than the screen has each window overlap the one before by an equal share
-(`InventoryLayout.HoldRowOnScreen`).
+(`InventoryLayout.HoldRowOnScreen`, also for the trade's row).
 
 The stock layout's widgets are moved, by name, so a mod's replaced layout keeps whatever it does not name the same. An animal's window
 and the container, trader and bench windows keep their layouts with the larger cells.

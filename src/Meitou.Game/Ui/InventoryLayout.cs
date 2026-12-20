@@ -59,14 +59,46 @@ sealed class InventoryLayout(PlayerInterface player)
 
     /// <summary>
     /// Fits a humanoid's window to its main grid: the stock layout with the grid's size, or with the touch UI its own arrangement, compact
-    /// while the windows stand in a row (<see cref="InWindowRow"/>).
+    /// while the windows stand in a row (<see cref="TouchCompact"/>).
     /// </summary>
     void FitCharacterSections(InventoryGeometry geometry, InventoryView grid)
     {
         if (player.TouchUi)
-            geometry.ArrangeForTouch(player.InventoryCellSize, InventoryCommands.SectionSize, (grid.Width, grid.Height), InWindowRow());
+            geometry.ArrangeForTouch(player.InventoryCellSize, InventoryCommands.SectionSize, (grid.Width, grid.Height), TouchCompact());
         else
             geometry.FitCharacter(new(grid.Width * player.InventoryCell, grid.Height * player.InventoryCellHeight));
+    }
+
+    /// <summary>
+    /// Whether the touch arrangement is the compact one: the character's window stands in a row with a looted body's, a linked container's
+    /// or a trader's.
+    /// </summary>
+    bool TouchCompact() => InWindowRow() || player.FaithfulScreens.IsOpen("trader");
+
+    /// <summary>
+    /// The window chrome above and below a bag's grid in interface units (title, margins, ARRANGE), for <see cref="TouchCellScale"/>.
+    /// </summary>
+    const float BagChrome = 96f;
+
+    /// <summary>
+    /// How much larger than the interface's a cell is with the touch UI: <see cref="PlayerInterface.TouchCellScale"/>, less while an open
+    /// bag has so many rows (a pack animal's 20) that its window, opened at the margin, would leave the screen, never under the interface's own cell.
+    /// </summary>
+    internal float TouchCellScale()
+    {
+        int rows = 0;
+        foreach (string id in new[] { "bag", "loot-bag" })
+        {
+            if (player.FaithfulScreens.IsOpen(id) && player.InventoryWindows.WindowCharacter(id)?.ItemGrid is { } grid)
+                rows = Math.Max(rows, grid.BagHeight);
+        }
+
+        if (rows == 0) return PlayerInterface.TouchCellScale;
+
+        float cell = InventoryGeometry.CellSize(player.UiResources, player.UiScale).Y;
+        float room = player.Height - InventoryPlacement.Margin(player.Width, player.Height) - BagChrome * player.UiScale;
+        float fit = room / (rows * cell);
+        return Math.Clamp(fit, 1f, PlayerInterface.TouchCellScale);
     }
 
     /// <summary>
@@ -166,7 +198,7 @@ sealed class InventoryLayout(PlayerInterface player)
     /// <paramref name="x"/> is moved left as far as the screen's edge to end on the screen; one wider than the screen has each window
     /// overlap the one before by an equal share. The original holds nothing on the screen, and a finger cannot drag as freely as a mouse.
     /// </summary>
-    (float X, float Overlap) HoldRowOnScreen(float x, float total, int count)
+    internal (float X, float Overlap) HoldRowOnScreen(float x, float total, int count)
     {
         if (x + total <= player.Width) return (x, 0);
         if (total <= player.Width || count < 2) return (Math.Max(0, player.Width - total), 0);

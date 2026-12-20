@@ -520,10 +520,10 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     internal float UiScale => Height / 1080f * InterfaceScale;
 
     /// <summary>
-    /// An inventory cell's dimensions from the loaded skin, scaled with the interface; <see cref="TouchCellScale"/> times larger with
-    /// <see cref="TouchUi"/>.
+    /// An inventory cell's dimensions from the loaded skin, scaled with the interface; larger with <see cref="TouchUi"/>
+    /// (<see cref="Ui.InventoryLayout.TouchCellScale"/>).
     /// </summary>
-    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale * (_touchUi ? TouchCellScale : 1f));
+    internal Vector2 InventoryCellSize => InventoryGeometry.CellSize(UiResources, UiScale * (_touchUi ? InventoryLayout.TouchCellScale() : 1f));
 
     /// <summary>
     /// How much larger than the rest of the interface an inventory cell is with <see cref="TouchUi"/>: the most that lets two character

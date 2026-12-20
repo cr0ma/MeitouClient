@@ -134,14 +134,22 @@ sealed class TradeWindows(PlayerInterface player)
 
         UiRect? Root(string screen) => frames.FirstOrDefault(f => f.Id == screen)?.Controls.FirstOrDefault(c => c.Type == "Window")?.Bounds;
 
-        float margin = (int)(Math.Min(player.Width, player.Height) * 0.05f), x = margin;
+        float margin = (int)(Math.Min(player.Width, player.Height) * 0.05f), x = margin, overlap = 0;
+        string[] row = ["bag", "inventory", "trader"];
+
+        // Meitou's, with the touch UI: the row is held on the screen (InventoryLayout.HoldRowOnScreen).
+        if (player.TouchUi)
+        {
+            var widths = row.Where(player.FaithfulScreens.IsOpen).Select(id => Root(id)?.Width ?? 0).ToArray();
+            (x, overlap) = player.InventoryLayout.HoldRowOnScreen(x, widths.Sum(), widths.Length);
+        }
 
         void Put(string id)
         {
             if (!player.FaithfulScreens.IsOpen(id) || Root(id) is not { } r) return;
 
             player.FaithfulScreens.SetOffset(id, player.FaithfulScreens.GetOffset(id) + new Vector2(x - r.X, margin - r.Y));
-            x += r.Width;
+            x += r.Width - overlap;
         }
 
         Put("bag");
