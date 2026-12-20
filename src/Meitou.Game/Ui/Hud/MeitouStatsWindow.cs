@@ -159,7 +159,9 @@ internal sealed class MeitouStatsWindow
         float ease = 1f - MathF.Pow(1f - _openProgress, 3f);
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        float s = baseScale;
+        // Smaller than the HUD where the viewport cannot hold the window whole (a large Interface scale, the touch UI's windows).
+        float fit = MathF.Min((viewportW - 16f) / LogicalWidth, (viewportH - 16f) / LogicalHeight);
+        float s = HudComposer.WindowScale(baseScale, fit, 0.65f);
         canvas.Scale = s;
         if (!isOpen) canvas.Input.BlockedByWindow = true;
 

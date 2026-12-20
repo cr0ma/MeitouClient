@@ -403,8 +403,10 @@ sealed class TutorialPanel(PlayerInterface player)
         // The layout's root is 250 x 25 in pixels; the list sizes it to the panel's width and the scaled line height (arrangeList).
         // Its children keep their pixel margins: NameButton stretches, CloseButton (Right VStretch) stays 27 px at the right end.
         if (key.Layout.Roots.FirstOrDefault() is { } root) b.Positions[root.Name] = new(0, 0, width, lineHeight);
-        b.Positions["NameButton"] = new(0, 0, width - 25, lineHeight);
-        b.Positions["CloseButton"] = new(width - 27, 0, 27, lineHeight);
+        // With the touch UI the close button is as wide as the line is high, a square a finger can hit and that holds its X (Meitou's).
+        float close = player.TouchUi ? MathF.Max(27, lineHeight) : 27;
+        b.Positions["NameButton"] = new(0, 0, width - close + 2, lineHeight);
+        b.Positions["CloseButton"] = new(width - close, 0, close, lineHeight);
         b.Text["NameButton"] = key.Title;
         string prefix = $"tutorial-{id}-";
         var line = new List<UiControl>();
