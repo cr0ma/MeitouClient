@@ -40,7 +40,7 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
   `mmap`/`mprotect`, flushes the instruction cache with its own arm64 routine, finds unreadable pages by `write` to a pipe (`EFAULT`), and
   names the JIT `libclrjit.so` (mapped from the APK, so `/proc/self/maps` shows only `base.apk`). It has no native exception helper: an
   exception thrown inside the JIT hook itself does not cross native frames. MonoMod's arm64 and CoreCLR 11 parts are used unchanged.
-- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4`, parsed by the desktop's `GameOptions` and
+- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4 --render-scale 0.75`, parsed by the desktop's `GameOptions` and
   `WorldOptions`.
 
 ## Running the game
@@ -74,9 +74,18 @@ The activity is landscape (either side), with the system bars hidden and the cam
 Identity where the surface has it (`ChooseTransform`), so the system's compositor turns the upright images, and then does not take the
 driver's "suboptimal" answers as a reason to make the swapchain again.
 
-**Verified** on the Pixel 9 (cold start, drawn into the window, new game): with `preTransform` = `currentTransform` the picture is on its
-side and stretched, at about 26 frames a second with the world live after 48 s; with Identity it is upright and fills the screen, at 17-22
-frames a second (thermal status 1 against 0, not measured at the same temperature). In both, 22-26 ms of a frame is the wait for the driver.
+**Verified** on the Pixel 9 (cold starts, drawn into the window, new game, the same camera, battery at 37.2-37.5 °C at the start, read 60 s
+and 120 s after the world is live; the game's limit is 30 frames a second):
+
+| `preTransform`, render scale | frames/s | driver wait, ms | PSS | battery |
+|---|---|---|---|---|
+| `currentTransform`, 0.83: picture on its side and stretched (2 runs) | 25.3-26.4 | 20.3-22.4 | 5.7-5.8 GB | 40.4-41.1 °C |
+| Identity, 0.83 (2 runs) | 16.8-19.2 | 21.5-27.1 | 5.8-5.9 GB | 39.9-40.6 °C |
+| Identity, 0.75 | 28.7-28.9 | 6.3-7.8 | 5.7 GB | 39.4-39.8 °C |
+| Identity, 0.5: visibly jagged edges | 29.9-30.0 | 0.5 | 5.7 GB | 38.2-38.5 °C |
+
+The compositor's rotation costs about 8 frames a second at 0.83 (the runs alternated, so not the temperature); the launch preset's 0.75
+gets them back.
 
 ## Checks on the phone
 

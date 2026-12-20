@@ -17,9 +17,9 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 {
     /// <summary>
     /// The command line the game starts with on a phone: the desktop's low-end preset and the lowest texture quality, as the agents' runs use
-    /// (CLAUDE.md "Running the game").
+    /// (CLAUDE.md "Running the game"), at the render scale that holds the 30 frames a second on a Pixel 9 (docs/android.md, "The window").
     /// </summary>
-    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4"];
+    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.75"];
 
     /// <summary>
     /// The checks' results, kept across surfaces.
