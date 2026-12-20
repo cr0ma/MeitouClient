@@ -130,7 +130,8 @@ sealed class AndroidGame
     }
 
     /// <summary>
-    /// The game thread: the desktop's entry, and how it ended.
+    /// The game thread: the desktop's entry, and how it ended, kept in <c>last-exit.txt</c> of the data folder. The app ends with the game
+    /// (Exit in the menu, an error): its view would show the last frame for good otherwise.
     /// </summary>
     void Run(string[] arguments)
     {
@@ -145,5 +146,15 @@ sealed class AndroidGame
         }
 
         Console.WriteLine("android   game ended: " + Ended);
+        try
+        {
+            File.WriteAllText(Path.Combine(DataFolder.Root, "last-exit.txt"), Ended);
+        }
+        catch (IOException)
+        {
+            // The log line above has it.
+        }
+
+        Java.Lang.JavaSystem.Exit(0);
     }
 }
