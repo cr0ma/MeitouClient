@@ -55,6 +55,11 @@ into the presenter's backbuffer. When the view's surface goes (background, recen
 (`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
 world keeps running) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
 
+**Verified** on the Pixel 9 (new game, world live): after Home and after the recent apps the same game is back, its picture within 3 s, PSS
+unchanged at 5.4 GB, the world ticking meanwhile (about 13 ticks/s behind Home, 30 in the recent apps); Home during the loading screen ends
+the app cleanly. The back gesture closes the inventory, the stats and the map and leaves the app open. A 250 px two-finger drag up the
+screen moves the ground about 250 px.
+
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
 a move order arrives and `quit` ends with exit code 0.
