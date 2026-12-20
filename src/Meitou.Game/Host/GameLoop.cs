@@ -1659,7 +1659,9 @@ sealed class GameLoop(GameHost host)
         host.CameraSync.UpdateLoadingPause();
 
         // TICKS HAPPEN HERE!
-        if (!host.Transitions.Covered) host.Session.Advance(frameDt);   // loading and arrival preserve the loaded world's exact time
+        // Nor while the display's surface is with its owner (a phone's app in the background): a game of one's own waits, a server's goes on.
+        bool waits = host.Transitions.Covered || _display.ExternalSurfaceAway && host.Replica is null;
+        if (!waits) host.Session.Advance(frameDt);   // loading and arrival preserve the loaded world's exact time
 
         host.Duel.DuelHoldClock();
         double advanceMs = Stopwatch.GetElapsedTime(a0).TotalMilliseconds;

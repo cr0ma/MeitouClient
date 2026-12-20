@@ -52,11 +52,11 @@ lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control
 driven with `adb shell`). The app ends with the game (Exit, an error) and leaves how it ended in `files/Meitou/last-exit.txt`. Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
 into the presenter's backbuffer, with the audio on (`--headless` alone turns it off; `GameSound.Unheard`). When the view's surface goes (background, recent apps, the screen off) the game gives it back
-(`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
-world keeps running) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
+(`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; a
+game of one's own waits, a multiplayer one runs on) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
 
 **Verified** on the Pixel 9 (new game, world live): after Home and after the recent apps the same game is back, its picture within 3 s, PSS
-unchanged at 5.4 GB, the world ticking meanwhile (about 13 ticks/s behind Home, 30 in the recent apps); Home during the loading screen ends
+unchanged at 5.4 GB; Home during the loading screen ends
 the app cleanly. The back gesture closes the inventory, the stats and the map and leaves the app open. A 250 px two-finger drag up the
 screen moves the ground about 250 px.
 

@@ -552,6 +552,11 @@ public sealed unsafe class VulkanDisplay : IDisposable
     }
 
     /// <summary>
+    /// The external surface is with its owner (<see cref="ExternalSurfaceGate"/>): nothing is shown until the next one is given.
+    /// </summary>
+    public bool ExternalSurfaceAway => _presenter is not null && Window is null && !Device.HasSurface;
+
+    /// <summary>
     /// Follows the external surface's owner (<see cref="ExternalSurfaceGate"/>): gives the surface back when it is going (the swapchain first)
     /// and takes the next one given. False while there is none to show a frame on; the wait then keeps the loop from spinning.
     /// </summary>
