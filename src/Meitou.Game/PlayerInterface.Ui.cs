@@ -2201,7 +2201,11 @@ sealed partial class PlayerInterface
         if (FaithfulScreens.IsOpen("title") && FaithfulScreens.OpenScreens.Count == 1)
         {
             Frontend.ShowCredits = false;
-            ScreenAction?.Invoke(new("menu", "ExitGameButton", "exit"));
+
+            // Meitou's, with the touch UI: a phone's back gesture is made by accident far more easily than a key is pressed.
+            if (TouchUi) Confirm("EXIT", "Are you sure you want to exit?", RaiseExit);
+            else RaiseExit();
+
             return true;
         }
 
@@ -2225,6 +2229,11 @@ sealed partial class PlayerInterface
         UpdateMenuPause();
         return true;
     }
+
+    /// <summary>
+    /// Leaves the game from the title, as its Exit button does.
+    /// </summary>
+    void RaiseExit() => ScreenAction?.Invoke(new("menu", "ExitGameButton", "exit"));
 
     /// <summary>
     /// Opens what Esc opens with nothing left to close: the Meitou UI's settings window, which carries the game menu's entries; the game
