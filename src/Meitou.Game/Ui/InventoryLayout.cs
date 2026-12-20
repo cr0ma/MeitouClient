@@ -81,8 +81,30 @@ sealed class InventoryLayout(PlayerInterface player)
     const float BagChrome = 96f;
 
     /// <summary>
+    /// The share of the touch cell the trade's row leaves it (<see cref="FitTradeCells"/>).
+    /// </summary>
+    float _tradeFit = 1f;
+
+    /// <summary>
+    /// Shrinks the touch cell while trading until the trade's row, <paramref name="rowWidth"/> as laid out now, fits the screen's width
+    /// (a bag, the character and a wide trader do not at the full cell); the windows' frames do not shrink, hence the repeats.
+    /// </summary>
+    internal void FitTradeCells(Func<float> rowWidth)
+    {
+        _tradeFit = 1f;
+        for (int pass = 0; pass < 3; pass++)
+        {
+            float width = rowWidth();
+            if (width <= player.Width) return;
+
+            _tradeFit = MathF.Max(0.75f, _tradeFit * player.Width / width * 0.99f);
+        }
+    }
+
+    /// <summary>
     /// How much larger than the interface's a cell is with the touch UI: <see cref="PlayerInterface.TouchCellScale"/>, less while an open
-    /// bag has so many rows (a pack animal's 20) that its window, opened at the margin, would leave the screen, never under the interface's own cell.
+    /// bag has so many rows (a pack animal's 20) that its window, opened at the margin, would leave the screen, and while a trade's row
+    /// is wider than the screen (<see cref="FitTradeCells"/>).
     /// </summary>
     internal float TouchCellScale()
     {
@@ -93,12 +115,13 @@ sealed class InventoryLayout(PlayerInterface player)
                 rows = Math.Max(rows, grid.BagHeight);
         }
 
-        if (rows == 0) return PlayerInterface.TouchCellScale;
+        float most = PlayerInterface.TouchCellScale * (player.FaithfulScreens.IsOpen("trader") ? _tradeFit : 1f);
+        if (rows == 0) return most;
 
         float cell = InventoryGeometry.CellSize(player.UiResources, player.UiScale).Y;
         float room = player.Height - InventoryPlacement.Margin(player.Width, player.Height) - BagChrome * player.UiScale;
         float fit = room / (rows * cell);
-        return Math.Clamp(fit, 1f, PlayerInterface.TouchCellScale);
+        return Math.Clamp(fit, MathF.Min(1f, most), most);
     }
 
     /// <summary>

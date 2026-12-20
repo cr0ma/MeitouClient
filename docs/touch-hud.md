@@ -54,7 +54,8 @@ about 23 x 18 cells:
 
 While the windows stand in a row (looting, a linked container, trading) the window is compact: without the data panel, 18.25 cells wide. A row that
 would leave the screen is moved left to end on it; one wider than the screen has each window overlap the one before by an equal share
-(`InventoryLayout.HoldRowOnScreen`, also for the trade's row).
+(`InventoryLayout.HoldRowOnScreen`, also for the trade's row). A trade's row wider than the screen first shrinks the cell until it fits
+(`InventoryLayout.FitTradeCells`), and is laid out again when the bag closes.
 
 The stock layout's widgets are moved, by name, so a mod's replaced layout keeps whatever it does not name the same. An animal's window
 and the container, trader and bench windows keep their layouts with the larger cells.

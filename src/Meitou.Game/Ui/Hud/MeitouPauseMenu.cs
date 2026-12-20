@@ -274,6 +274,9 @@ internal sealed class MeitouPauseMenu
         var e = new MyGuiEvent("menu", widget, widget);
         player.InterfaceSounds.SoundForScreen(e);
         player.Frontend.HandleFrontendAction(e);
+
+        // The button acts while drawing, after the frame's pause was worked out with the menu still open: RESUME must lift it now.
+        player.UpdateMenuPause();
     }
 
     #endregion
