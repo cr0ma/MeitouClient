@@ -18,9 +18,9 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 {
     /// <summary>
     /// The command line the game starts with on a phone: the desktop's low-end preset and the lowest texture quality, as the agents' runs use
-    /// (CLAUDE.md "Running the game"), at a render scale under the preset's for the Pixel 9's GPU (docs/android.md, "The window").
+    /// (CLAUDE.md "Running the game"), at the render scale that holds the game's 30 frames a second on a Pixel 9 (docs/android.md, "The window").
     /// </summary>
-    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.75"];
+    internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.67"];
 
     /// <summary>
     /// How long the game has to give its surface back: under Android's limit for a callback on the interface thread (5 s).
