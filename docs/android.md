@@ -58,7 +58,7 @@ game of one's own waits, a multiplayer one runs on) and takes the view's next on
 **Verified** on the Pixel 9 (new game, world live): after Home and after the recent apps the same game is back, its picture within 3 s, PSS
 unchanged at 5.4 GB; Home during the loading screen ends
 the app cleanly. The back gesture closes the inventory, the stats and the map and leaves the app open. A 250 px two-finger drag up the
-screen moves the ground about 250 px.
+screen moves the ground about 250 px. A single-player game left behind Home for 20 s keeps its time and goes on at the return.
 
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;
