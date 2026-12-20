@@ -340,6 +340,7 @@ sealed class FeedbackPanel(PlayerInterface player)
     bool TitleDialogOpen() =>
         player.FaithfulScreens.IsOpen("new-game")
         || player.FaithfulScreens.IsOpen("load")
+        || player.FaithfulScreens.IsOpen("import")
         || player.FaithfulScreens.IsOpen(Multiplayer.MultiplayerLayouts.DialogScreen);
 
     /// <summary>

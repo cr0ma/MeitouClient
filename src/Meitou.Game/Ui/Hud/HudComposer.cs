@@ -116,6 +116,17 @@ internal sealed class HudComposer : IDisposable
     readonly Title.MeitouLoadDialog _loadDialog = new();
 
     /// <summary>
+    /// The new game panel for a phone and fingers, drawn in place of <see cref="_newGameDialog"/> while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Title.TouchNewGamePanel _touchNewGame = new();
+
+    /// <summary>
+    /// The load and import panel for a phone and fingers, drawn in place of <see cref="_loadDialog"/> (which keeps saving) while
+    /// <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Title.TouchLoadPanel _touchLoad = new();
+
+    /// <summary>
     /// Native Meitou Multiplayer window (rendered while the title's Multiplayer window is open in <see cref="UiMode.Meitou"/>).
     /// </summary>
     readonly Multiplayer.MeitouMultiplayerWindow _multiplayerWindow = new();
@@ -190,6 +201,12 @@ internal sealed class HudComposer : IDisposable
     /// True while a native Meitou frontend modal dialog (<c>new-game</c>, <c>load</c>, <c>import</c>) is open and not covered by a message box.
     /// </summary>
     bool _frontendDialogActive;
+
+    /// <summary>
+    /// A touch front-end panel stands beside the title's menu (<see cref="Title.TouchPanelKit.BesideMenu"/>): it takes the keys a dialog
+    /// would, but not the presses outside its plate.
+    /// </summary>
+    bool _touchPanelBesideMenu;
 
     /// <summary>
     /// Reusable edit-mode dock list (zero per-frame allocation).
@@ -724,6 +741,38 @@ internal sealed class HudComposer : IDisposable
     }
 
     /// <summary>
+    /// Draws the new game dialog, or with <see cref="PlayerInterface.TouchUi"/> the touch panel; true when drawn.
+    /// </summary>
+    bool DrawNewGame(PlayerInterface player, int width, int height) =>
+        player.TouchUi ? _touchNewGame.Draw(_canvas, player, width, height) : _newGameDialog.Draw(_canvas, player, width, height);
+
+    /// <summary>
+    /// Draws the load, import and save dialog; with <see cref="PlayerInterface.TouchUi"/> the touch panel loads and imports, and the dialog
+    /// is left the save window. True when drawn.
+    /// </summary>
+    bool DrawLoad(PlayerInterface player, int width, int height)
+    {
+        if (!player.TouchUi) return _loadDialog.Draw(_canvas, player, width, height);
+
+        bool drewPanel = _touchLoad.Draw(_canvas, player, width, height);
+        return drewPanel || _loadDialog.Draw(_canvas, player, width, height);
+    }
+
+    /// <summary>
+    /// A key for the load, import and save dialog, or for the touch panel standing in for it; true when taken.
+    /// </summary>
+    bool LoadKey(PlayerInterface player, Key key) =>
+        player.TouchUi && !player.FaithfulScreens.IsOpen("save")
+            ? _touchLoad.HandleKey(player, _input, key)
+            : _loadDialog.HandleKey(player, _input, key);
+
+    /// <summary>
+    /// A key for the new game dialog, or for the touch panel standing in for it; true when taken.
+    /// </summary>
+    bool NewGameKey(PlayerInterface player, Key key) =>
+        player.TouchUi ? _touchNewGame.HandleKey(player, _input, key) : _newGameDialog.HandleKey(player, _input, key);
+
+    /// <summary>
     /// Draws native Meitou frontend modal dialogs, NPC dialogue, context menu, and message box above the title menu and in-game HUD.
     /// </summary>
     public void DrawFrontendLayer(PlayerInterface player, GpuTexture? target, int width, int height, IReadOnlyList<UiControl> controls,
@@ -731,9 +780,11 @@ internal sealed class HudComposer : IDisposable
     {
         _lastPlayer = player;
         bool messageOpen = player.FaithfulScreens.IsOpen("message");
+        bool startOrLoad = player.FaithfulScreens.IsOpen("new-game") || player.FaithfulScreens.IsOpen("load")
+            || player.FaithfulScreens.IsOpen("import");
+        _touchPanelBesideMenu = player.UiVisible && startOrLoad && Title.TouchPanelKit.BesideMenu(player);
         bool hasDialog = player.UiVisible
-            && (player.FaithfulScreens.IsOpen("menu") || player.FaithfulScreens.IsOpen("new-game")
-                || player.FaithfulScreens.IsOpen("load") || player.FaithfulScreens.IsOpen("import")
+            && (player.FaithfulScreens.IsOpen("menu") || startOrLoad && !_touchPanelBesideMenu
                 || player.FaithfulScreens.IsOpen("save") || player.FaithfulScreens.IsOpen("dialogue")
                 || player.FaithfulScreens.IsOpen("file") || player.MultiplayerDialog.IsOpen || player.HostMenu.IsOpen
                 || player.Players.IsOpen || messageOpen);
@@ -756,8 +807,8 @@ internal sealed class HudComposer : IDisposable
         // The feedback screenshot's frame leaves the game menu and what it opens out (FeedbackPanel.HiddenInShot), as the classic screens do.
         var feedback = player.FeedbackPanel;
         bool drewPause = !feedback.HiddenInShot("menu") && _pauseMenu.Draw(_canvas, player, width, height, baseScale);
-        bool drewNewGame = !feedback.HiddenInShot("new-game") && _newGameDialog.Draw(_canvas, player, width, height);
-        bool drewLoad = !feedback.HiddenInShot("load") && _loadDialog.Draw(_canvas, player, width, height);
+        bool drewNewGame = !feedback.HiddenInShot("new-game") && DrawNewGame(player, width, height);
+        bool drewLoad = !feedback.HiddenInShot("load") && DrawLoad(player, width, height);
         bool drewMultiplayer = _multiplayerWindow.Draw(_canvas, player, width, height);
         bool drewHostMenu = _hostMenuWindow.Draw(_canvas, player, width, height);
         bool drewPlayers = _playersWindow.Draw(_canvas, player, width, height);
@@ -979,7 +1030,7 @@ internal sealed class HudComposer : IDisposable
     /// <summary>Feeds a key press; handles frontend modal dialogs, Edit Mode, gizmo drag cancel, Esc-closable mod panels, inline editing, and Tab focus.</summary>
     public bool KeyDown(Key key, bool ctrl, bool shift)
     {
-        if (_frontendDialogActive && _lastPlayer is { } player)
+        if ((_frontendDialogActive || _touchPanelBesideMenu) && _lastPlayer is { } player)
         {
             if (player.FaithfulScreens.IsOpen("message"))
             {
@@ -1008,11 +1059,11 @@ internal sealed class HudComposer : IDisposable
                 return _input.OnKey(key, ctrl, shift);
 
             if ((player.FaithfulScreens.IsOpen("load") || player.FaithfulScreens.IsOpen("import") || player.FaithfulScreens.IsOpen("save"))
-                && _loadDialog.HandleKey(player, _input, key))
+                && LoadKey(player, key))
                 return true;
 
             if (player.FaithfulScreens.IsOpen("new-game")
-                && _newGameDialog.HandleKey(player, _input, key))
+                && NewGameKey(player, key))
                 return true;
 
             if (player.MultiplayerDialog.IsOpen && _multiplayerWindow.HandleKey(player, _input, key)) return true;
@@ -1289,6 +1340,7 @@ internal sealed class HudComposer : IDisposable
     public void Dispose()
     {
         _loadDialog.Dispose();
+        _touchLoad.Dispose();
         _renderer.Dispose();
     }
 }

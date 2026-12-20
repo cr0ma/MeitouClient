@@ -25,26 +25,6 @@ internal static class MeitouDialogWidgets
     }
 
     /// <summary>
-    /// The scale and box of a title dialog of <paramref name="logicalW"/> x <paramref name="logicalH"/> units: centred at
-    /// <paramref name="scale"/>, or with the touch title menu fitted into the area right of its column
-    /// (<see cref="TouchTitleMenu.PanelArea"/>), against the area's right edge.
-    /// </summary>
-    public static (float Scale, UiRect Window) Place(PlayerInterface player, float viewportW, float viewportH, float logicalW, float logicalH,
-        float scale)
-    {
-        if (!player.TouchUi || !player.TitleOpen)
-        {
-            float w = MathF.Round(logicalW * scale), h = MathF.Round(logicalH * scale);
-            return (scale, new UiRect(MathF.Round((viewportW - w) * 0.5f), MathF.Round((viewportH - h) * 0.5f), w, h));
-        }
-
-        var area = TouchTitleMenu.PanelArea(Ui.Hud.Touch.TouchFrame.For((int)viewportW, (int)viewportH, player.InterfaceScale));
-        float fit = MathF.Min(area.Width / logicalW, area.Height / logicalH);
-        float fitW = MathF.Round(logicalW * fit), fitH = MathF.Round(logicalH * fit);
-        return (fit, new UiRect(MathF.Round(area.X + area.Width - fitW), MathF.Round(area.Y + (area.Height - fitH) * 0.5f), fitW, fitH));
-    }
-
-    /// <summary>
     /// Draws a subtle dark dimmed backdrop over the entire framebuffer behind a modal dialog.
     /// </summary>
     public static void DrawBackdrop(KitCanvas canvas, float viewportW, float viewportH, float alpha = 0.60f) =>

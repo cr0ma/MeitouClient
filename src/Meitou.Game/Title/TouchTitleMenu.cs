@@ -11,7 +11,7 @@ namespace Meitou.Game.Title;
 /// HUD's design units (<see cref="TouchFrame"/>): a column of plate buttons at the left (CONTINUE with the newest save's name and time under
 /// it, NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS) and CREDITS, FEEDBACK, EXIT in a row at the bottom right. As in <see cref="TitleMenu"/> the
 /// plates are baked from the game's Button1Skin and drawn as images, and the title's own buttons stay in place, invisible, as the hit targets.
-/// The dialogs these open stand in <see cref="PanelArea"/>, right of the column.
+/// The panels these open (<see cref="TouchNewGamePanel"/>, <see cref="TouchLoadPanel"/>) stand in <see cref="PanelArea"/>, right of the column.
 /// </summary>
 sealed class TouchTitleMenu(PlayerInterface player)
 {
@@ -65,7 +65,7 @@ sealed class TouchTitleMenu(PlayerInterface player)
     TouchFrame Frame => TouchFrame.For(player.Width, player.Height, player.InterfaceScale);
 
     /// <summary>
-    /// The box right of the column that the title's dialogs (new game, load) fill.
+    /// The box right of the column that the touch panels (new game, load and import) fill.
     /// </summary>
     internal static UiRect PanelArea(TouchFrame frame)
     {
@@ -134,10 +134,14 @@ sealed class TouchTitleMenu(PlayerInterface player)
     }
 
     /// <summary>
-    /// Whether the screen that button <paramref name="widget"/> opens is open.
+    /// Whether the screen that button <paramref name="widget"/> opens is open; LOAD GAME's panel has the import screen as its second tab.
     /// </summary>
-    bool IsOpen(string widget) =>
-        Array.FindIndex(Column, b => b.Widget == widget) is >= 0 and var i && Column[i].Screen is { } screen && player.FaithfulScreens.IsOpen(screen);
+    bool IsOpen(string widget)
+    {
+        if (Array.FindIndex(Column, b => b.Widget == widget) is not (>= 0 and var i) || Column[i].Screen is not { } screen) return false;
+
+        return player.FaithfulScreens.IsOpen(screen) || screen == "load" && player.FaithfulScreens.IsOpen("import");
+    }
 
     /// <summary>
     /// Adds button <paramref name="c"/>'s plate, the lit one when <paramref name="lit"/>.
