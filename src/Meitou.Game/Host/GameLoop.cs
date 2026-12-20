@@ -1938,7 +1938,9 @@ sealed class GameLoop(GameHost host)
         }
 
         float perPixel = 2 * rig.Strategy.Distance * MathF.Tan(Data.World.KenshiCamera.FieldOfView / 2) / Math.Max(FramebufferSizeNow().Y, 1);
-        rig.Strategy.Move(step.Amount.Y * perPixel, -step.Amount.X * perPixel);
+        // Up the screen the ground lies at the pitch's slant: a pixel covers more of it than across.
+        float slant = MathF.Max(MathF.Sin(rig.Strategy.Pitch), 0.2f);
+        rig.Strategy.Move(step.Amount.Y * perPixel / slant, -step.Amount.X * perPixel);
     }
 
     /// <summary>

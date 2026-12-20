@@ -79,8 +79,15 @@ instance, inline or in a secondary; with secondaries recorded on the job threads
 | rest 0.4 s, then lift | right button held until the lift (a target's menu) |
 | tap with two fingers | right click between them (move, the target's default order) |
 | drag with two fingers | the camera pans: the ground follows the fingers |
-| pinch | the wheel, one notch per 6 % of the screen's height (zoom, or the list under the fingers) |
+| pinch | the wheel, one notch per 10 % of the screen's height (zoom, or the list under the fingers) |
 | twist | the view turns |
+
+Android's back gesture does nothing (`BackGesture`): it would end the app and the unsaved game with it.
+
+**Verified** on the Pixel 9 (new game at the start town, one finger through `adb shell input`, two through a virtual touch screen, screenshots
+before and after): a tap opens and closes the inventory from its button; a drag draws the selection box; a long press on the ground sends the
+character there and on a character opens its menu, which picks the row the finger is lifted on; a two-finger tap sends the character there;
+a 400 px two-finger drag across moves the ground 392 px; pinching out zooms in; a 60° twist turns the scene 60° the same way.
 
 ### The window
 

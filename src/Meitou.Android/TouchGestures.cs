@@ -23,7 +23,7 @@ sealed class TouchGestures
     /// <summary>
     /// The pinch that makes one wheel notch, as a share of the screen's height.
     /// </summary>
-    const float NotchSpan = 0.06f;
+    const float NotchSpan = 0.1f;
 
     /// <summary>
     /// The view touched (haptics, its height).

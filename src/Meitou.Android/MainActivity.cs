@@ -55,6 +55,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         };
         SetContentView(view);
         UseWholeScreen();
+        OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackGesture());
         UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
         FindGame();
