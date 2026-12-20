@@ -30,9 +30,16 @@ internal static class TouchPanelKit
     /// <summary>
     /// Draws the panel's plate and returns its box. In play the world behind is dimmed, as under any dialog.
     /// </summary>
-    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame)
+    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame) => Plate(canvas, player, frame, 0f);
+
+    /// <summary>
+    /// Draws the panel's plate raised by <paramref name="lift"/> screen pixels (above an on-screen keyboard, <see cref="Ui.Kit.KeyboardLift"/>) and
+    /// returns its box.
+    /// </summary>
+    public static UiRect Plate(KitCanvas canvas, PlayerInterface player, TouchFrame frame, float lift)
     {
         var area = TouchTitleMenu.PanelArea(frame);
+        area = area with { Y = area.Y - lift };
         if (!BesideMenu(player)) MeitouDialogWidgets.DrawBackdrop(canvas, frame.Width, frame.Height);
 
         canvas.Input.RegisterOverlayHitArea(area);

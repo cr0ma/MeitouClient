@@ -84,6 +84,11 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
   selects, a drag scrolls (`TouchDragScroll`: a press that moves more than 14 units is a drag and selects nothing). LOAD has the
   selected save's screenshot, cropped to fill its frame, and the Reset squad positions tick; IMPORT has the five import ticks (only Relations live for a save older
   than 0.90.0) and ADVANCED OPTIONS. Saving, folders, search and deleting stay in the PC dialog, which the touch UI still shows for Save.
+- Multiplayer (`TouchMultiplayerPanel`, drawn by `MeitouMultiplayerWindow` in its place): HOST GAME and JOIN GAME tabs; Host lists New game and the
+  saves (126 a row, dragged) beside a column with Co-op / Clans, the connections (UDP, TCP), the player's name and the status; Join lists the
+  servers joined last (a tap fills the address) beside the address, the name and the status. Footer: ADVANCED OPTIONS (Host: the desktop
+  layout, as large as the screen allows, until the window closes), CANCEL, HOST or JOIN. The plate rises above the on-screen keyboard while a box
+  is edited (`KeyboardLift`).
 - ADVANCED OPTIONS turns the panel into the world settings page (`TouchSettingsPage`): the PC panel's seven sliders at 3.4 times their
   size in two columns, names above, the two ticks under them, the explanation of the setting last touched, then RESET DEFAULTS and DONE.
   Saved profiles are not offered (they need a keyboard).

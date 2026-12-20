@@ -34,7 +34,7 @@ internal sealed class MeitouMultiplayerWindow
     /// <summary>
     /// Stable widget ids for <see cref="KitInput"/>.
     /// </summary>
-    static readonly ulong IdClose = KitMotion.Id(0x8C00u), IdPages = KitMotion.Id(0x8C01u), IdGames = KitMotion.Id(0x8C02u),
+    internal static readonly ulong IdClose = KitMotion.Id(0x8C00u), IdPages = KitMotion.Id(0x8C01u), IdGames = KitMotion.Id(0x8C02u),
         IdStart = KitMotion.Id(0x8C03u), IdPort = KitMotion.Id(0x8C04u), IdMode = KitMotion.Id(0x8C05u), IdTransport = KitMotion.Id(0x8C06u),
         IdPassword = KitMotion.Id(0x8C07u), IdAddress = KitMotion.Id(0x8C08u), IdRecent = KitMotion.Id(0x8C09u), IdName = KitMotion.Id(0x8C0Au),
         IdCancel = KitMotion.Id(0x8C0Bu), IdGo = KitMotion.Id(0x8C0Cu), IdMaxPlayers = KitMotion.Id(0x8C0Du),
@@ -77,6 +77,12 @@ internal sealed class MeitouMultiplayerWindow
     /// </summary>
     readonly KeyboardLift _keyboardLift = new();
 
+    /// <summary>
+    /// The window's layout for a phone and fingers, drawn in place of this one with <see cref="PlayerInterface.TouchUi"/> unless its Advanced
+    /// options is open.
+    /// </summary>
+    readonly TouchMultiplayerPanel _touch = new();
+
     #endregion
 
     #region Entry points
@@ -90,6 +96,17 @@ internal sealed class MeitouMultiplayerWindow
         bool isOpen = player.UiVisible && dialog.IsOpen;
         if (!isOpen && Boxes.Any(b => b.Id == canvas.Input.EditingId)) canvas.Input.CancelEdit();
         if (isOpen) dialog.Step();
+        if (!isOpen) _touch.Advanced = false;
+
+        if (isOpen && player.TouchUi && !_touch.Advanced)
+        {
+            _openProgress = 1f;
+            bool wasBlocked = canvas.Input.BlockedByWindow;
+            canvas.Input.BlockedByWindow = player.FaithfulScreens.IsOpen("message");
+            _touch.Draw(canvas, player, dialog, (int)viewportW, (int)viewportH);
+            canvas.Input.BlockedByWindow = wasBlocked;
+            return true;
+        }
 
         _openProgress = canvas.Motion.Advance(_openProgress, isOpen ? OpenDuration : -CloseDuration);
         if (_openProgress <= 0.001f) return false;
@@ -242,7 +259,7 @@ internal sealed class MeitouMultiplayerWindow
     /// <summary>
     /// The games to host: the new game row (its start's name under it), then each save with its date, the newest first.
     /// </summary>
-    static List<(string Id, string Name, string Meta)> GameRows(PlayerInterface player)
+    internal static List<(string Id, string Name, string Meta)> GameRows(PlayerInterface player)
     {
         var rows = new List<(string Id, string Name, string Meta)> { (MultiplayerDialog.NewGameRow, Loc.Tr("New game"), ChosenStartName(player)) };
         foreach (var slot in player.Frontend.Slots.OrderByDescending(slot => slot.ModifiedUtc))
@@ -413,7 +430,7 @@ internal sealed class MeitouMultiplayerWindow
     /// <summary>
     /// When a recent server was joined, in local time.
     /// </summary>
-    static string JoinedText(RecentServer server) =>
+    internal static string JoinedText(RecentServer server) =>
         Loc.Tr("Joined {1}", server.UsedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture));
 
     #endregion
@@ -454,7 +471,7 @@ internal sealed class MeitouMultiplayerWindow
     /// The status: while a server starts, its line over a brass shimmer sweeping a sunken strip; else the last message, an error in the bad
     /// colour.
     /// </summary>
-    static void DrawStatus(KitCanvas canvas, MultiplayerDialog dialog, UiRect r, float s)
+    internal static void DrawStatus(KitCanvas canvas, MultiplayerDialog dialog, UiRect r, float s)
     {
         var (text, error) = dialog.Status;
         if (dialog.Starting) DrawShimmer(canvas, r, s);
