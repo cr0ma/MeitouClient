@@ -55,9 +55,9 @@ sealed class TouchTitleMenu(PlayerInterface player)
     static readonly (string Widget, string Caption, float Left)[] Row = [("CreditsButton", "CREDITS", 1680f), ("ExitButton", "EXIT", 2152f)];
 
     /// <summary>
-    /// A caption's design size.
+    /// The design size of a column caption, of a bottom row caption, and of CONTINUE.
     /// </summary>
-    const float CaptionSize = 34f;
+    const float CaptionSize = 37f, RowCaptionSize = 31f, ContinueSize = 47f;
 
     /// <summary>
     /// The unit the plates were baked at (<see cref="ArtReady"/>).
@@ -167,7 +167,8 @@ sealed class TouchTitleMenu(PlayerInterface player)
     void AddCaption(List<UiControl> art, UiControl c, string caption, bool lit)
     {
         var ink = !c.Enabled ? TitleMenu.InkGreyed : lit ? TitleMenu.InkLit : TitleMenu.InkMain;
-        art.Add(TitleMenu.ArtText("TouchTitleLabel" + c.Name, c.Bounds, TitleMenu.UpperTr(caption), CaptionSize * _artUnit, ink, "Center"));
+        float size = Array.FindIndex(Row, b => b.Widget == c.Name) >= 0 ? RowCaptionSize : CaptionSize;
+        art.Add(TitleMenu.ArtText("TouchTitleLabel" + c.Name, c.Bounds, TitleMenu.UpperTr(caption), size * _artUnit, ink, "Center"));
     }
 
     /// <summary>
@@ -179,7 +180,7 @@ sealed class TouchTitleMenu(PlayerInterface player)
         var titleR = new UiRect(b.X, b.Y + 40f * u, b.Width, 50f * u);
         var lineR = new UiRect(b.X + 16f * u, b.Y + 96f * u, b.Width - 32f * u, 36f * u);
 
-        art.Add(TitleMenu.ArtText("TouchTitleContinue", titleR, TitleMenu.UpperTr("CONTINUE"), 42f * u, TitleMenu.InkLit, "Center"));
+        art.Add(TitleMenu.ArtText("TouchTitleContinue", titleR, TitleMenu.UpperTr("CONTINUE"), ContinueSize * u, TitleMenu.InkLit, "Center"));
         art.Add(TitleMenu.ArtText("TouchTitleSaveLine", lineR, ContinueLine(), 26f * u, TitleMenu.InkMain, "Center"));
     }
 

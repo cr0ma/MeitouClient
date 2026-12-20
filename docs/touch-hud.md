@@ -52,7 +52,7 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
   selects, a drag scrolls (`TouchDragScroll`: a press that moves more than 14 units is a drag and selects nothing). LOAD has the
   selected save's screenshot, cropped to fill its frame, and the Reset squad positions tick; IMPORT has the five import ticks (only Relations live for a save older
   than 0.90.0) and ADVANCED OPTIONS. Saving, folders, search and deleting stay in the PC dialog, which the touch UI still shows for Save.
-- ADVANCED OPTIONS turns the panel into the world settings page (`TouchSettingsPage`): the PC panel's seven sliders at three times their
+- ADVANCED OPTIONS turns the panel into the world settings page (`TouchSettingsPage`): the PC panel's seven sliders at 3.4 times their
   size in two columns, names above, the two ticks under them, the explanation of the setting last touched, then RESET DEFAULTS and DONE.
   Saved profiles are not offered (they need a keyboard).
 - The plates are baked from Button1Skin per size and unit (`MenuArt.Plate`); the title's own buttons stay as the invisible hit targets.

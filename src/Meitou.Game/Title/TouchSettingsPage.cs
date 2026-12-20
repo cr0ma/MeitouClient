@@ -15,12 +15,12 @@ internal sealed class TouchSettingsPage(uint scope)
     /// <summary>
     /// The scale the PC slider is drawn at, in units, and the slider's height at that scale.
     /// </summary>
-    const float SliderScale = 3f, SliderHeight = 27f;
+    const float SliderScale = 3.4f, SliderHeight = 27f;
 
     /// <summary>
     /// The design height of a setting's name, the gap under a setting, the gap between the two columns, a tick's height.
     /// </summary>
-    const float NameHeight = 40f, CellGap = 14f, ColumnGap = 28f, TickHeight = 96f;
+    const float NameHeight = 40f, CellGap = 10f, ColumnGap = 28f, TickHeight = 90f;
 
     /// <summary>
     /// The sliders in the left column; the rest stand in the right one.
@@ -54,7 +54,10 @@ internal sealed class TouchSettingsPage(uint scope)
 
         bool custom = MeitouDifficultyPanel.HasCustomDifficulty(player.AdvancedOptions.NewGameOptions);
         if (TouchPanelKit.LeftButton(canvas, KitMotion.Id(scope, 1), area, Loc.Tr("Reset defaults"), disabled: !custom))
+        {
             player.AdvancedOptions.NewGameOptions = new NewGameSettings();
+            _touched = -1;
+        }
 
         return TouchPanelKit.MainButton(canvas, KitMotion.Id(scope, 2), area, Loc.Tr("Done"));
     }
@@ -139,7 +142,7 @@ internal sealed class TouchSettingsPage(uint scope)
         if (_touched < 0) return;
 
         float u = canvas.Scale;
-        float px = 22f * u, step = canvas.Renderer.LineHeight(px) + 4f * u;
+        float px = 20f * u, step = canvas.Renderer.LineHeight(px) + 3f * u;
         string body = MeitouDifficultyPanel.DifficultyHelp(player, _touched).Body;
         float y = r.Y;
 
