@@ -1704,7 +1704,7 @@ sealed partial class PlayerInterface
     /// <summary>
     /// The F1 key and the HLP button share one handler: toggle the Tutorials window (FUN_1406e1f20; ui-screens.md).
     /// </summary>
-    void ToggleHelpWindow()
+    internal void ToggleHelpWindow()
     {
         if (FaithfulScreens.IsOpen("tutorials"))
             FaithfulScreens.Close("tutorials");

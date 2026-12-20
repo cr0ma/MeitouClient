@@ -243,6 +243,11 @@ sealed class GameOptions
     /// </summary>
     public Meitou.Data.Ui.UiMode? UiMode;
     /// <summary>
+    /// <c>--touch-ui</c>: the Meitou UI with its HUD laid out for a phone and fingers, whatever <c>--ui</c>, <c>--low-end</c> or the saved mode
+    /// says.
+    /// </summary>
+    public bool TouchUi;
+    /// <summary>
     /// The title screen for this run, over <see cref="UserConfig.MeitouMainMenu"/>: <c>--title-preview</c> on, <c>--low-end</c> off.
     /// </summary>
     public bool? MeitouMainMenu;
@@ -669,6 +674,7 @@ sealed class GameOptions
           --ragdoll-proxy <on|off>   with --server: a whole-body ragdoll is one root body on the server, limbs and carried bodies are the replicas' own (default on)
           --animation-proxy <on|off> with --server: lightweight animation proxy on the server, multi-layer blending on replicas (default on)
           --ui <faithful|meitou>      UI mode, independent of graphics; also available in the settings (default meitou; --low-end: faithful)
+          --touch-ui                  Meitou UI with the HUD laid out for a phone and fingers, also with --low-end (Android's)
           --ui-showcase              with --screenshot: capture HUD, inventory, stats, map, menus, a trade with the nearest trader and a conversation in either UI mode
           --ui-panel <name>          with --screenshot: open one HUD/panel for the picture (hud, hud-expanded, inventory, stats, overview, menu, title, ...)
           --settings-showcase        with --screenshot: capture the settings menu's Graphics page (every tab, a preset with changes, the preset list, Save as, Low quality, Faithful)
@@ -776,6 +782,11 @@ sealed class GameOptions
         {
             g.UiMode = Data.Ui.UiMode.Faithful;
             g.MeitouMainMenu = false;
+        }
+        if (g.TouchUi)
+        {
+            g.UiMode = Data.Ui.UiMode.Meitou;
+            g.MeitouMainMenu = true;
         }
         CheckBenchmark(g);
         CheckNetwork(g);
@@ -1334,6 +1345,9 @@ sealed class GameOptions
                     "meitou" => Data.Ui.UiMode.Meitou,
                     _ => throw new ArgumentException("--ui must be faithful or meitou"),
                 };
+                break;
+            case "--touch-ui":
+                g.TouchUi = true;
                 break;
             case "--title-preview":
                 g.TitlePreview = true;

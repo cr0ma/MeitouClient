@@ -6582,6 +6582,15 @@ msgstr "Bau"
 msgid "SQD"
 msgstr "TRP"
 
+msgid "HLP"
+msgstr "HLF"
+
+msgid "ORD"
+msgstr "BEF"
+
+msgid "MANAGE"
+msgstr "VERWALTEN"
+
 msgid "WIKI"
 msgstr "WIKI"
 

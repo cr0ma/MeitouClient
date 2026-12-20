@@ -42,6 +42,11 @@ internal sealed class HudComposer : IDisposable
     public HudEditOverlay EditOverlay { get; } = new();
 
     /// <summary>
+    /// The HUD for a phone and fingers, drawn in place of the docks while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Touch.TouchHud _touchHud = new();
+
+    /// <summary>
     /// Animation smoother.
     /// </summary>
     readonly KitMotion _motion = new();
@@ -484,6 +489,7 @@ internal sealed class HudComposer : IDisposable
         if (HardHidden(player) && !EditOverlay.Active)
         {
             _squad.ForgetTiles();
+            _touchHud.ForgetTiles();
             _buildTransition = player.Build.Active ? 1f : 0f;
             return;
         }
@@ -504,18 +510,7 @@ internal sealed class HudComposer : IDisposable
 
         var cfg = Config;
         bool vignette = cfg?.HudVignette ?? true;
-        bool cleanBars = string.Equals(cfg?.HudBarStyle, "clean", StringComparison.OrdinalIgnoreCase);
-        bool colourBars = string.Equals(cfg?.HudBarColours, "colour", StringComparison.OrdinalIgnoreCase);
-        bool katana = cfg?.HudKatanaDecor ?? true;
-        bool statHairlines = cfg?.HudStatHairlines ?? true;
-        bool effectiveStats = cfg?.HudEffectiveStats ?? true;
         bool solidSquad = string.Equals(cfg?.HudSquadBackground, "solid", StringComparison.OrdinalIgnoreCase);
-        string squadTabs = cfg?.HudSquadTabs ?? "bottom";
-        string squadAlign = cfg?.HudSquadAlign ?? "center";
-        string squadVAlign = cfg?.HudSquadVAlign ?? "center";
-        string squadPortraitEdge = cfg?.HudSquadPortraitEdge ?? "fade";
-        bool squadStatusIcons = cfg?.HudSquadStatusIcons ?? false;
-        RunSpeedLabelMode runSpeedLabels = cfg?.RunSpeedLabels ?? RunSpeedLabelMode.IconAndText;
 
         _canvas.Tokens = ThemeTokens;
         float baseScale = ComputeBaseScale(width, height, player.InterfaceScale);
@@ -531,7 +526,7 @@ internal sealed class HudComposer : IDisposable
             _renderer.PushOpacity(hudVis);
         }
 
-        if (vignette && !solidSquad) _canvas.Vignette(width, height);
+        if (vignette && !solidSquad && !player.TouchUi) _canvas.Vignette(width, height);
 
         var layout = Layout;
         _banners.DrawBackdrop(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale);
@@ -547,6 +542,57 @@ internal sealed class HudComposer : IDisposable
         ulong themeHash = (uint)HashCode.Combine(
             System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(_canvas.Tokens),
             baseScale, player.FontSize, Loc.Language.Code, _input.BlockedByWindow);
+
+        if (player.TouchUi)
+        {
+            _squad.ForgetTiles();
+            _touchHud.Draw(_canvas, player, width, height, _portraitAtlas, _portraitAtlasW, _portraitAtlasH);
+        }
+        else
+        {
+            _touchHud.ForgetTiles();
+            DrawDocks(player, layout, width, height, baseScale, cacheAllowed, themeHash, ctx);
+        }
+
+        bool pausedDrawn = _pauseMenu.DrawPausedBanner(_canvas, player, layout.GetOrCreate(HudLayoutConfig.PausedBannerId),
+            width, height, baseScale, editPreview: EditOverlay.Active);
+        _banners.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale,
+            pausedDrawn ? _pauseMenu.LastBannerBounds : default);
+        _chat.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.ChatId), width, height, baseScale, editPreview: EditOverlay.Active);
+        _voiceHud.Draw(_canvas, player, _chat.LastBounds, width, height, baseScale);
+
+        // Mod-registered HUD docks
+        ModHost.DrawDocks(_canvas, _modCanvas, ctx, layout, width, height, baseScale);
+
+        if (sliding)
+        {
+            _renderer.PopOpacity();
+            _renderer.PopOffset();
+        }
+
+        _input.BlockedByWindow = prevBlocked;
+        if (flush) _renderer.Flush(target);
+    }
+
+    /// <summary>
+    /// Draws the HUD's built-in docks: the inspector, the squad dock between it and the command dock, the command dock and the outpost card.
+    /// </summary>
+    void DrawDocks(PlayerInterface player, HudLayoutConfig layout, int width, int height, float baseScale, bool cacheAllowed, ulong themeHash,
+        MeitouHudContext ctx)
+    {
+        var cfg = Config;
+        bool cleanBars = string.Equals(cfg?.HudBarStyle, "clean", StringComparison.OrdinalIgnoreCase);
+        bool colourBars = string.Equals(cfg?.HudBarColours, "colour", StringComparison.OrdinalIgnoreCase);
+        bool katana = cfg?.HudKatanaDecor ?? true;
+        bool statHairlines = cfg?.HudStatHairlines ?? true;
+        bool effectiveStats = cfg?.HudEffectiveStats ?? true;
+        bool solidSquad = string.Equals(cfg?.HudSquadBackground, "solid", StringComparison.OrdinalIgnoreCase);
+        string squadTabs = cfg?.HudSquadTabs ?? "bottom";
+        string squadAlign = cfg?.HudSquadAlign ?? "center";
+        string squadVAlign = cfg?.HudSquadVAlign ?? "center";
+        string squadPortraitEdge = cfg?.HudSquadPortraitEdge ?? "fade";
+        bool squadStatusIcons = cfg?.HudSquadStatusIcons ?? false;
+        RunSpeedLabelMode runSpeedLabels = cfg?.RunSpeedLabels ?? RunSpeedLabelMode.IconAndText;
 
         Action<UiRect, bool>? modInspector = ModHost.HasInspectorSections ? (r, bldg) => ModHost.DrawInspectorSections(_modCanvas, ctx, r, bldg) : null;
         Action<Meitou.Simulation.CharacterSnapshot, UiRect>? modPortrait = ModHost.HasPortraitOverlays ? (m, r) => ModHost.DrawPortraitOverlays(_modCanvas, ctx, m, r) : null;
@@ -575,24 +621,6 @@ internal sealed class HudComposer : IDisposable
         _outpost.Draw(_canvas, player, outpostPlacement, width, height, baseScale);
         if (outpostPlacement.Collapsed != outpostWasCollapsed && Config is { } outpostCfg && outpostCfg.HudLayout is null)
             outpostCfg.HudLayout = _defaultLayout.Clone();
-        bool pausedDrawn = _pauseMenu.DrawPausedBanner(_canvas, player, layout.GetOrCreate(HudLayoutConfig.PausedBannerId),
-            width, height, baseScale, editPreview: EditOverlay.Active);
-        _banners.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.BannersId), width, height, baseScale,
-            pausedDrawn ? _pauseMenu.LastBannerBounds : default);
-        _chat.Draw(_canvas, player, layout.GetOrCreate(HudLayoutConfig.ChatId), width, height, baseScale, editPreview: EditOverlay.Active);
-        _voiceHud.Draw(_canvas, player, _chat.LastBounds, width, height, baseScale);
-
-        // Mod-registered HUD docks
-        ModHost.DrawDocks(_canvas, _modCanvas, ctx, layout, width, height, baseScale);
-
-        if (sliding)
-        {
-            _renderer.PopOpacity();
-            _renderer.PopOffset();
-        }
-
-        _input.BlockedByWindow = prevBlocked;
-        if (flush) _renderer.Flush(target);
     }
 
     /// <summary>
@@ -922,7 +950,7 @@ internal sealed class HudComposer : IDisposable
     /// The squad dock member whose portrait was drawn under screen point <paramref name="p"/> last frame; null over none, or where the overlay
     /// layer (floating mod panels, Edit Mode) covers it.
     /// </summary>
-    public Simulation.CharacterId? SquadMemberAt(Vector2 p) => ContainsOverlay(p) ? null : _squad.MemberAt(p);
+    public Simulation.CharacterId? SquadMemberAt(Vector2 p) => ContainsOverlay(p) ? null : _squad.MemberAt(p) ?? _touchHud.MemberAt(p);
 
     /// <summary>Feeds a mouse press; returns true if consumed by the native HUD, frontend dialog, or build gizmo.</summary>
     public bool MouseDown(MouseButton button, Vector2 p, bool shift, bool ctrl)

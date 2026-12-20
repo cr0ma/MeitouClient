@@ -10,6 +10,7 @@ used as a naming reference for our 1.0.68 analysis; they are **Observed** until 
 
 Not built, by design: the original's in-game level editor and fog editor (`Kenshi_LevelEditor`, `Fog_Editor`, Shift+F12; [UI input](game/ui-input.md)); the developer key tools listed there.
 
+- [touch-hud](touch-hud.md): the phone HUD of `--touch-ui`: layout, taps, what it shares with the docks
 - [android](android.md): the Android prototype (`src/Meitou.Android`): building the APK, the phone checks, what breaks, the plan
 - [animation](animation.md)
 - [bench](bench.md)

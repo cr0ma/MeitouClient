@@ -6579,6 +6579,15 @@ msgstr "건설"
 msgid "SQD"
 msgstr "분대"
 
+msgid "HLP"
+msgstr "도움"
+
+msgid "ORD"
+msgstr "명령"
+
+msgid "MANAGE"
+msgstr "관리"
+
 msgid "WIKI"
 msgstr "WIKI"
 

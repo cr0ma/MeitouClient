@@ -568,6 +568,11 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     public bool NoAnimations { get; set; }
 
     /// <summary>
+    /// <c>--touch-ui</c>: the Meitou HUD is laid out for a phone and fingers (<see cref="Ui.Hud.Touch.TouchHud"/>) in place of its docks.
+    /// </summary>
+    public bool TouchUi { get; set; }
+
+    /// <summary>
     /// The lockpick pointer's chance label shows 0 below the minimum pick chance, as the Pick Lock row does (<see cref="UserConfig.FixLockpickLabel"/>);
     /// off, it shows the bare chance as in the original.
     /// </summary>

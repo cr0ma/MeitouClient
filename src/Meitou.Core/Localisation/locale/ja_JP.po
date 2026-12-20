@@ -6579,6 +6579,15 @@ msgstr "建築"
 msgid "SQD"
 msgstr "部隊"
 
+msgid "HLP"
+msgstr "ヘルプ"
+
+msgid "ORD"
+msgstr "命令"
+
+msgid "MANAGE"
+msgstr "管理"
+
 msgid "WIKI"
 msgstr "WIKI"
 

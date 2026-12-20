@@ -1,0 +1,30 @@
+# Touch HUD
+
+`--touch-ui` (Android's launch preset should pass it) runs the Meitou UI with `TouchHud` (`src/Meitou.Game/Ui/Hud/Touch`) in place of the
+inspector, squad and command docks and the outpost card; banners, chat and the floating windows are the Meitou UI's own. Meitou's, from the
+project's phone mockups: the original has no touch interface. Drawn with the shared UI primitives on both backends (Metal untested).
+
+## Layout
+
+Written in the units of a 2424x1080 design (a Pixel 9 held sideways), each box anchored to its nearest screen corner (`TouchFrame`): one unit
+is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins are 52 units at the sides and 50 at the top and bottom.
+
+| Where | What | Taps |
+|---|---|---|
+| top left | name card (lead's name, its faction), money box | none |
+| top right | pause and the three play speeds (the command dock's buttons), day and time under them | as the command dock |
+| top right corner | menu button; open, a column INV, STA, MAP, TEC, SQD, HLP, BLD under it | a choice toggles its window, the squad strip or build mode and closes the column |
+| bottom left | medical grid, three columns of name and number per medical row; folds to the lead's portrait with the first row (blood) | the button over it folds and unfolds |
+| bottom, right of the medical readout | squad strip (opened by SQD): a tab per squad, the active squad's portraits, MANAGE (the overview's squads tab), close | tab: that squad active; portrait: tap selects it alone, long press adds or removes it, double tap moves the camera to it |
+| bottom right | floor up, `Floor N`, floor down, ORD | ORD opens the orders panel left of the column and becomes its close button |
+
+- The open menu column covers the floor stepper and ORD: they are not drawn while it is open, and opening it closes the orders panel.
+- Orders panel: the seven stances two to a row (sneak a whole row), the run speed stepper (a tap on the mode steps forward), RESCUE and
+  MEDIC, PROSPECT; the command dock's orders (`CommandDock.ToggleStance`, `StepRunSpeed`, `ToggleRescue`, `ToggleMedic`). A long press on
+  RESCUE or MEDIC gives the order as a lasting job, as Shift+click. The job queue is in the overview's squad AI tab only.
+- Medical grid order for the nine rows of a humanoid: blood, chest, stomach / hunger, left arm, right arm / head, left leg, right leg; any
+  other row count keeps the medical panel's order, three to a line. A worsening row's number is in the danger ink.
+- Squad strip: it ends 26 units before the floor column, or before the orders panel while that is open; members that do not fit are on
+  further pages, stepped by a button after the portraits. An item dragged onto a portrait goes to that member (`HudComposer.SquadMemberAt`).
+- No tooltips, hotkey tips or speed tag: a finger has no hover. A long press is the touch layer's right click ([touch](android.md#touch)).
+- Every control registers its box as HUD area, so a touch on it gives no world order.

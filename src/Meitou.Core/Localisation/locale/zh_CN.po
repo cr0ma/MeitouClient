@@ -7412,6 +7412,15 @@ msgstr "建造"
 msgid "SQD"
 msgstr "小队"
 
+msgid "HLP"
+msgstr "帮助"
+
+msgid "ORD"
+msgstr "命令"
+
+msgid "MANAGE"
+msgstr "管理"
+
 msgid "WIKI"
 msgstr "维基"
 

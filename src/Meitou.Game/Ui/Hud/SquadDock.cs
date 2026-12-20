@@ -290,9 +290,7 @@ internal sealed class SquadDock
             SampledTexture? tex = null;
             if (portraitAtlas is { } atlas && atlasW > 0 && atlasH > 0 && cells.TryGetValue(m.Id, out int cell))
             {
-                int px = cell % CharacterRenderer.PortraitColumns * CharacterRenderer.PortraitCell;
-                int py = cell / CharacterRenderer.PortraitColumns * CharacterRenderer.PortraitCell;
-                uv = new Vector4(px / (float)atlasW, py / (float)atlasH, (px + cellSize) / (float)atlasW, (py + cellSize) / (float)atlasH);
+                uv = PortraitUv(cell, cellSize, atlasW, atlasH);
                 tex = atlas;
             }
 
@@ -350,6 +348,16 @@ internal sealed class SquadDock
 
         EndDrag(canvas, player, new Vector2(tileW, frameH) * s);
         canvas.Scale = prevScale;
+    }
+
+    /// <summary>
+    /// The UV bounds of portrait <paramref name="cell"/> (its drawn <paramref name="cellSize"/> pixels) in the live portrait atlas.
+    /// </summary>
+    internal static Vector4 PortraitUv(int cell, int cellSize, int atlasW, int atlasH)
+    {
+        int px = cell % CharacterRenderer.PortraitColumns * CharacterRenderer.PortraitCell;
+        int py = cell / CharacterRenderer.PortraitColumns * CharacterRenderer.PortraitCell;
+        return new Vector4(px / (float)atlasW, py / (float)atlasH, (px + cellSize) / (float)atlasW, (py + cellSize) / (float)atlasH);
     }
 
     /// <summary>

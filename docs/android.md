@@ -167,6 +167,3 @@ Each **Verified** by the Android build and the code named, or on the phone above
    cable.
 3. `GameFiles.Resolve` already resolves case, as on Linux.
 
-### Touch
-
-The touch layer follows the project's FigCraft mockups; until then the mouse's gestures are below.

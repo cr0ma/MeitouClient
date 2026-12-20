@@ -6582,6 +6582,15 @@ msgstr "Cos"
 msgid "SQD"
 msgstr "SQD"
 
+msgid "HLP"
+msgstr "AIU"
+
+msgid "ORD"
+msgstr "ORD"
+
+msgid "MANAGE"
+msgstr "GESTISCI"
+
 msgid "WIKI"
 msgstr "WIKI"
 
