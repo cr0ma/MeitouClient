@@ -40,7 +40,7 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
   `mmap`/`mprotect`, flushes the instruction cache with its own arm64 routine, finds unreadable pages by `write` to a pipe (`EFAULT`), and
   names the JIT `libclrjit.so` (mapped from the APK, so `/proc/self/maps` shows only `base.apk`). It has no native exception helper: an
   exception thrown inside the JIT hook itself does not cross native frames. MonoMod's arm64 and CoreCLR 11 parts are used unchanged.
-- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4 --render-scale 0.75`, parsed by the desktop's `GameOptions` and
+- **Launch preset.** `MainActivity.LaunchArguments` is `--low-end --texture-quality 4 --render-scale 0.67`, parsed by the desktop's `GameOptions` and
   `WorldOptions`.
 
 ## Running the game
@@ -97,19 +97,21 @@ The activity is landscape (either side), with the system bars hidden and the cam
 Identity where the surface has it (`ChooseTransform`), so the system's compositor turns the upright images, and then does not take the
 driver's "suboptimal" answers as a reason to make the swapchain again.
 
-**Verified** on the Pixel 9 (cold starts, drawn into the window, new game, the same camera, battery at 37.2-37.5 °C at the start, read 60 s
-and 120 s after the world is live; the game's limit is 30 frames a second):
+**Verified** on the Pixel 9 (cold starts on the charger, drawn into the window with Identity, a new game at the start town with the same
+camera, two runs a scale with 5 minutes between, read 1 and 2 minutes after the world is live; the game's limit is 30 frames a second):
 
-| `preTransform`, render scale | frames/s | driver wait, ms | PSS | battery |
+| render scale | frames/s | driver wait, ms | frame's CPU with the wait, ms | SoC |
 |---|---|---|---|---|
-| `currentTransform`, 0.83: picture on its side and stretched (2 runs) | 25.3-26.4 | 20.3-22.4 | 5.7-5.8 GB | 40.4-41.1 °C |
-| Identity, 0.83 (2 runs) | 16.8-19.2 | 21.5-27.1 | 5.8-5.9 GB | 39.9-40.6 °C |
-| Identity, 0.75 (3 runs over 40 minutes) | 17.3-28.9 | 6.3-23.1 | 5.7 GB | 38.1-39.8 °C |
-| Identity, 0.5: visibly jagged edges (1 run) | 29.9-30.0 | 0.5 | 5.7 GB | 38.2-38.5 °C |
+| 0.83 (the low-end preset's) | 18.2-18.6 | 21.9-24.3 | 37.0-40.2 | 50.7-52.5 °C |
+| 0.75 | 19.4-29.9 | 7.1-21.0 | 22.2-36.7 | 49.2-52.5 °C |
+| 0.67 | 29.8-30.0 | 1.2-2.3 | 15.5-17.0 | 48.9-50.4 °C |
+| 0.5: visibly jagged edges | 29.8-30.0 | 0.4-0.6 | 14.1-14.5 | 46.8-47.9 °C |
 
-The compositor's rotation costs about 8 frames a second at 0.83 (the runs alternated, so not the temperature). At 0.75 the first run held
-28.7-28.9; two later ones, on the charger with the CPU's thermal limit active, 17.3-22.9. Recording the secondaries on one thread
-(`Recording.Mode` 1, no timestamps) ran over 2 minutes without a crash at the same rate as mode 0 (20.8-21.9 against 21.5-22.9).
+The frame's own CPU time is 14-17 ms at every scale; the rest is the wait for the GPU, which 0.75 leaves at its limit (one run at 19-27,
+the other at 30) and the launch preset's 0.67 clear of it. The interface is drawn at the screen's resolution at any scale. With
+`preTransform` = `currentTransform` instead (the picture on its side and stretched) 0.83 ran at 25.3-26.4 against 16.8-19.2 in four alternated
+runs: the compositor's rotation costs about 8 frames a second there. Recording the secondaries on one thread (`Recording.Mode` 1, no
+timestamps) ran over 2 minutes without a crash at mode 0's rate.
 
 ## Checks on the phone
 
