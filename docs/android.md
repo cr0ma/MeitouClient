@@ -51,8 +51,9 @@ saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack wit
 lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
 driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
-into the presenter's backbuffer. The game cannot yet hand its surface back and take a new one, so the app ends when the surface goes
-(background, recent apps).
+into the presenter's backbuffer. When the view's surface goes (background, recent apps, the screen off) the game gives it back
+(`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
+world keeps running) and takes the view's next one; a game that does not let go in time, in a long load step, ends with the app.
 
 **Verified** on the Pixel 9 above (a cold start, Steam's 11.47 GB install copied): the world is live about 33 s after launch; a new game ticks
 at 29.9 ticks/s at 1x and 149.2 at 5x in the start zone and 29.5 at 1x in Squin with 56 characters; the process's PSS peaks at 2.5 GB;

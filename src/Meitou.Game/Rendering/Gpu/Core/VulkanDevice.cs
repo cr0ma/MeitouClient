@@ -173,8 +173,8 @@ public sealed unsafe class VulkanDevice : IDisposable
     public bool HasSurface => Surface.Handle != 0;
 
     /// <summary>
-    /// Puts <paramref name="surface"/> (the same window's, made another way) in place of the surface, which is destroyed. Before any swapchain
-    /// exists.
+    /// Puts <paramref name="surface"/> (the same window's made another way, an external surface's successor, or none while its owner has it
+    /// back) in place of the surface, which is destroyed. While no swapchain exists.
     /// </summary>
     public void ReplaceSurface(SurfaceKHR surface)
     {

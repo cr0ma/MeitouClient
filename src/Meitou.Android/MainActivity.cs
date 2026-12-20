@@ -2,6 +2,7 @@ using Android.App;
 using Android.Content.PM;
 using Android.OS;
 using Android.Views;
+using Meitou.Game.Rendering.Display;
 using Meitou.Game.Rendering.Gpu.Core;
 
 namespace Meitou.Android;
@@ -20,6 +21,11 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     /// (CLAUDE.md "Running the game"), at a render scale under the preset's for the Pixel 9's GPU (docs/android.md, "The window").
     /// </summary>
     internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.75"];
+
+    /// <summary>
+    /// How long the game has to give its surface back: under Android's limit for a callback on the interface thread (5 s).
+    /// </summary>
+    static readonly TimeSpan SurfaceHandBack = TimeSpan.FromSeconds(3);
 
     /// <summary>
     /// The checks' results, kept across surfaces.
@@ -118,7 +124,11 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
             return;
         }
 
-        if (_game is { DrawsToWindow: true }) return;
+        if (_game is { DrawsToWindow: true })
+        {
+            AndroidGame.Resume(_window);
+            return;
+        }
 
         _display = new AndroidDisplay(_window, _checks.StatusColour, DeviceReady);
         _display.Start();
@@ -132,12 +142,13 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     }
 
     /// <summary>
-    /// The surface is going: the display stops (device and Vulkan surface gone) before its native window is released, as Android requires. The
-    /// game cannot yet give its surface back and take a new one, so leaving it (to the background or the recent apps) ends the app.
+    /// The surface is going: whoever draws on it lets go (the checks' display stops; the game gives its Vulkan surface back and draws nothing
+    /// until the next one) before its native window is released, as Android requires. A game that does not let go in time (a long load
+    /// step holds its frame thread, or its display is not made yet) ends with the app.
     /// </summary>
     public void SurfaceDestroyed(ISurfaceHolder holder)
     {
-        if (_game is { DrawsToWindow: true, Started: true })
+        if (_game is { DrawsToWindow: true, Started: true } && !ExternalSurfaceGate.TakeAway(SurfaceHandBack))
         {
             SaveReport();
             Java.Lang.JavaSystem.Exit(0);

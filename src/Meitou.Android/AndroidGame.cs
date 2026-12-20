@@ -93,6 +93,12 @@ sealed class AndroidGame
     }
 
     /// <summary>
+    /// The view has a surface again after <see cref="ExternalSurfaceGate.TakeAway"/>: the running game shows its frames on
+    /// <paramref name="window"/>.
+    /// </summary>
+    public static void Resume(AndroidWindow window) => ExternalSurfaceGate.Give(Surface(window));
+
+    /// <summary>
     /// <paramref name="window"/> as the display's surface: its instance extensions, its Vulkan surface and its size now.
     /// </summary>
     static ExternalSurface Surface(AndroidWindow window) => new(
