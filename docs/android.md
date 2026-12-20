@@ -49,7 +49,7 @@ The APK is signed with the SDK's debug key. Minimum Android 13 (API 33); the man
 `mods/`, `locale/`, the `.cfg` files and `kenshi_x64.exe` (the sound codebooks are read from it; without it there is no audio) copied from a PC install, e.g. with `adb push`): `KENSHI_PATH` points there, the data folder (settings,
 saves, `log.txt`) is `files/Meitou`, and `Program.Run` runs on a 16 MB stack with the launch preset plus `--headless --new-game` (or the
 lines of `files/args.txt`; `--no-gpu` runs the simulation alone) and the control channel in `files/control` ([agent playtest](agent-playtest.md),
-driven with `adb shell`). Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
+driven with `adb shell`). The app ends with the game (Exit, an error) and leaves how it ended in `files/Meitou/last-exit.txt`. Drawn, the game starts with the view's first surface and shows its frames there: `VulkanDisplay.External`
 (`ExternalSurface`) gives a display without a window the surface, its instance extensions and its size, and the game loop draws as headless
 into the presenter's backbuffer, with the audio on (`--headless` alone turns it off; `GameSound.Unheard`). When the view's surface goes (background, recent apps, the screen off) the game gives it back
 (`ExternalSurfaceGate`: the display drops its swapchain and Vulkan surface at its next frame, within 3 s, and draws nothing meanwhile; the
