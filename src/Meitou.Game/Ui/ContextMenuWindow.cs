@@ -1111,6 +1111,17 @@ sealed class ContextMenuWindow(PlayerInterface player)
     }
 
     /// <summary>
+    /// How much taller the menu's title and rows, and larger their text, are with the touch HUD: a row about 94 pixels on a 1080 pixel high
+    /// screen, the touch HUD's button height (Meitou's).
+    /// </summary>
+    internal const float TouchScale = 2.4f;
+
+    /// <summary>
+    /// How much wider the menu is with the touch HUD.
+    /// </summary>
+    const float TouchWidthScale = 1.7f;
+
+    /// <summary>
     /// A release beside the rows with the touch HUD (Meitou's: a finger cannot hold the command button and point at a row): the long press
     /// that opened the menu ends and the menu stays, whatever lies under the finger; a later tap on a row gives it
     /// (<see cref="ContextMenuRelease"/>) and a tap anywhere else closes the menu. Always the menu's event: no press began anything while it
@@ -1163,7 +1174,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         if (OpenMenu is not { } menu) return;
 
-        float w = MathF.Max(200, player.Width * 0.125f);
+        float w = MathF.Max(200, player.Width * 0.125f) * (player.TouchUi ? TouchWidthScale : 1f);
         float x = Math.Clamp(menu.At.X + 12, 0, Math.Max(0, player.Width - w));
         if (menu.Verbs.Count > 0) AddMenuPanel(controls, menu, x, w, "context-", "");
         if (menu.Beside is { Verbs.Count: > 0 } beside) AddMenuPanel(controls, beside, x - w, w, "context-beside-", BesideRow);
@@ -1177,7 +1188,7 @@ sealed class ContextMenuWindow(PlayerInterface player)
     {
         // Kenshi_ContextMenu: Root 0.125 x 0.0685 of the screen for the title and one option, the title 47.3 % of that height, an option the rest; in
         // an option the button at x 0.0208 w 0.7917 and the Value box at x 0.8125 w 0.1875, both y 0.0513 h 0.8974.
-        float full = MathF.Max(64, player.Height * 0.0685185f);
+        float full = MathF.Max(64, player.Height * 0.0685185f) * (player.TouchUi ? TouchScale : 1f);
         float titleH = full * 0.472973f, optionH = full - titleH, h = titleH + optionH * menu.Verbs.Count + 6;
         float y = Math.Clamp(menu.At.Y, 0, Math.Max(0, player.Height - h));
         var ink = new Vector4(0.86f, 0.82f, 0.71f, 1);

@@ -28,7 +28,10 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins 
   further pages, stepped by a button after the portraits. An item dragged onto a portrait goes to that member (`HudComposer.SquadMemberAt`).
 - No tooltips, hotkey tips or speed tag: a finger has no hover. A long press is the touch layer's right click ([touch](android.md#touch)).
 - Target menu: the long press that opens it (the held command button) leaves it open when the finger lifts, whatever is under the
-  finger; a tap on a row gives that order, a tap anywhere else closes it (`ContextMenuWindow.TouchRelease`).
+  finger; a tap on a row gives that order, a tap anywhere else closes it (`ContextMenuWindow.TouchRelease`). Its title and rows are 2.4 times
+  the original's height, text included, and it is 1.7 times as wide (`ContextMenuWindow.TouchScale`). **Observed** (headless run at
+  2424x1080, new game in the start town, a 0.5 s command-button hold on an Escaped Servant: the menu stayed after the release, a click
+  beside it closed it with no order, a click on Follow gave the order).
 - Every control registers its box as HUD area, so a touch on it gives no world order.
 
 ## Main menu
@@ -38,7 +41,7 @@ With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/
 - Left column, 503 wide: CONTINUE (176 tall, the newest save's name and the local time it was written under it; only while that save
   exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer and while the dialog it opens is open.
 - Bottom right row: CREDITS, FEEDBACK, EXIT (219x103). FEEDBACK is the feedback button, moved from the top right; during play the touch HUD
-  does not show it (the menu button stands there).
+  does not show it (the menu button stands there), nor does the title while its New game, Load or Multiplayer dialog is open.
 - Import is in the Load dialog, as in the Meitou title.
 - The New game and Load dialogs (`MeitouNewGameDialog`, `MeitouLoadDialog`) are fitted into the area right of the column, against its right
   edge (`MeitouDialogWidgets.Place`); other dialogs stay centred.

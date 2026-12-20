@@ -312,7 +312,7 @@ sealed class FeedbackPanel(PlayerInterface player)
         if (!player.FeedbackButtonInPlay && !player.TitleOpen && !player.FaithfulScreens.IsOpen("menu")) return;
 
         // The touch HUD's menu button stands at the top right during play: the button shows on the title only, in the menu's bottom row.
-        if (player.TouchUi && !player.TitleOpen) return;
+        if (player.TouchUi && (!player.TitleOpen || TitleDialogOpen())) return;
 
         float scale = player.UiScale;
         float w = 150 * scale;
@@ -333,6 +333,14 @@ sealed class FeedbackPanel(PlayerInterface player)
         b.Actions[FeedbackButton] = "feedback-open";
         controls.AddRange(MyGuiPresentation.Arrange(ButtonLayout, player.Width, player.Height, b, player.UiResources.Layers));
     }
+
+    /// <summary>
+    /// Whether one of the title's dialogs is open: with the touch title menu they stand over the bottom row the button is in.
+    /// </summary>
+    bool TitleDialogOpen() =>
+        player.FaithfulScreens.IsOpen("new-game")
+        || player.FaithfulScreens.IsOpen("load")
+        || player.FaithfulScreens.IsOpen(Multiplayer.MultiplayerLayouts.DialogScreen);
 
     /// <summary>
     /// A press on the feedback button, before anything else (it is over every screen): taken, the release over it opens the form
