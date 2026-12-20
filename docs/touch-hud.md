@@ -70,8 +70,8 @@ settings it opens are the PC window, as large as the screen's height allows.
 
 With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/Title`), in the same units and anchors:
 
-- Left column, 503 wide: CONTINUE (176 tall, the newest save's name and the local time it was written under it; only while that save
-  exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer; while the panel it opens is open (LOAD GAME for Import too) its caption is lit on a darkened plate.
+- Left column, 503 wide: CONTINUE (176 tall, under it the newest save's name, cut at 28 characters, and on a third line the local time it
+  was written; only while that save exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer; while the panel it opens is open (LOAD GAME for Import too) its caption is lit on a darkened plate.
 - Bottom right row: CREDITS, FEEDBACK, EXIT (219x103). FEEDBACK is the feedback button, moved from the top right; during play the touch HUD
   does not show it (the menu button stands there), nor does the title while its New game, Load, Import or Multiplayer window is open.
 - New game, Load and Import open touch panels in the box right of the column (design x 812 to 2372, y 50 to 1030; `TouchPanelKit`) in
