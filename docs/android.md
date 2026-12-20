@@ -67,6 +67,17 @@ status 1. With timestamps the Mali driver crashes (null dereference in `write_ti
 instance, inline or in a secondary; with secondaries recorded on the job threads (mode 2) the driver aborts on a double free in
 `vkDestroyCommandPool` within seconds. `AndroidGame` sets mode 0 and no timestamps.
 
+### The window
+
+The activity is landscape (either side), with the system bars hidden and the camera cutout drawn over. The Pixel 9's surface reports
+`currentTransform` Rotate90 with a `currentExtent` that is already landscape (2424x1080), and supports Identity: `VulkanPresenter` asks for
+Identity where the surface has it (`ChooseTransform`), so the system's compositor turns the upright images, and then does not take the
+driver's "suboptimal" answers as a reason to make the swapchain again.
+
+**Verified** on the Pixel 9 (cold start, drawn into the window, new game): with `preTransform` = `currentTransform` the picture is on its
+side and stretched, at about 26 frames a second with the world live after 48 s; with Identity it is upright and fills the screen, at 17-22
+frames a second (thermal status 1 against 0, not measured at the same temperature). In both, 22-26 ms of a frame is the wait for the driver.
+
 ## Checks on the phone
 
 `PlatformChecks` writes each result to logcat (tag `DOTNET`, lines `android   ok …` / `FAIL …`) and to

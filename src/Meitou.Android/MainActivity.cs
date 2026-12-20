@@ -48,10 +48,30 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         var view = new SurfaceView(this);
         view.Holder?.AddCallback(this);
         SetContentView(view);
+        UseWholeScreen();
         UseDataFolder();
         _checks.RunRuntimeChecks(LaunchArguments);
         FindGame();
         if (_game is { DrawsToWindow: false }) _game.Start(LaunchArguments);
+    }
+
+    /// <summary>
+    /// Hides the status and navigation bars (a swipe from the edge shows them for a moment) and draws beside the camera cutout too.
+    /// </summary>
+    void UseWholeScreen()
+    {
+        if (Window is not { } window) return;
+
+        if (window.Attributes is { } attributes)
+        {
+            attributes.LayoutInDisplayCutoutMode = LayoutInDisplayCutoutMode.Always;
+            window.Attributes = attributes;
+        }
+
+        if (window.InsetsController is not { } insets) return;
+
+        insets.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
+        insets.Hide(WindowInsets.Type.SystemBars());
     }
 
     /// <summary>

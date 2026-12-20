@@ -75,6 +75,11 @@ public sealed unsafe class VulkanPresenter : IDisposable
     /// </summary>
     bool _vsync, _stale = true;
     /// <summary>
+    /// The system's compositor turns the images (<see cref="ChooseTransform"/>): the driver then answers "suboptimal" to every acquire and
+    /// present (Mali-G715), which must not make the swapchain again each frame.
+    /// </summary>
+    bool _compositorRotates;
+    /// <summary>
     /// Whether the driver may take the monitor for the window (<see cref="ExclusiveAllowed"/>).
     /// </summary>
     bool _exclusiveAllowed;
@@ -229,7 +234,7 @@ public sealed unsafe class VulkanPresenter : IDisposable
         }
 
         if (r is not (Result.Success or Result.SuboptimalKhr)) _device.Check(r, "vkAcquireNextImageKHR");
-        if (r == Result.SuboptimalKhr) _stale = true;
+        if (r == Result.SuboptimalKhr && !_compositorRotates) _stale = true;
         _acquiredImage = true;
         return true;
     }
@@ -328,7 +333,8 @@ public sealed unsafe class VulkanPresenter : IDisposable
         }
         PresentTicks += Stopwatch.GetTimestamp() - presentStart;
         StageClock.Lap(StageClock.DriverWait, gpuTimestamp: false);
-        if (r is Result.ErrorOutOfDateKhr or Result.SuboptimalKhr or Result.ErrorFullScreenExclusiveModeLostExt) _stale = true;
+        if (r is Result.ErrorOutOfDateKhr or Result.ErrorFullScreenExclusiveModeLostExt) _stale = true;
+        else if (r == Result.SuboptimalKhr) _stale = !_compositorRotates;
         else _device.Check(r, "vkQueuePresentKHR");
         _acquiredImage = false;
     }
@@ -376,6 +382,7 @@ public sealed unsafe class VulkanPresenter : IDisposable
         if (caps.MaxImageCount > 0) count = Math.Min(count, caps.MaxImageCount);
         var old = _swapchain;
         bool layer = FrameGeneration is not null || StreamlineHooks is not null;
+        _compositorRotates = ChooseTransform(caps) != caps.CurrentTransform;
         var info = SwapchainInfo(caps, chosen, mode, count, layer, old);
 
         // Exclusive only in the Exclusive screen mode: with the default the driver may take the monitor for a window that covers it (borderless
@@ -514,6 +521,14 @@ public sealed unsafe class VulkanPresenter : IDisposable
                 Math.Clamp((uint)height, caps.MinImageExtent.Height, caps.MaxImageExtent.Height));
 
     /// <summary>
+    /// The images are drawn upright: on a surface the display shows rotated (a phone held sideways: Rotate90 on a Pixel 9, whose extent is
+    /// already the landscape one) the system's compositor turns them, where the surface lets it.
+    /// </summary>
+    static SurfaceTransformFlagsKHR ChooseTransform(SurfaceCapabilitiesKHR caps) =>
+        caps.SupportedTransforms.HasFlag(SurfaceTransformFlagsKHR.IdentityBitKhr) ? SurfaceTransformFlagsKHR.IdentityBitKhr
+            : caps.CurrentTransform;
+
+    /// <summary>
     /// The swapchain description; the transfer source usage is added when a layer (frame generation or Streamline) reads the images.
     /// </summary>
     SwapchainCreateInfoKHR SwapchainInfo(SurfaceCapabilitiesKHR caps, SurfaceFormatKHR chosen, PresentModeKHR mode, uint count, bool layer,
@@ -531,7 +546,7 @@ public sealed unsafe class VulkanPresenter : IDisposable
             ImageUsage = ImageUsageFlags.TransferDstBit | ImageUsageFlags.ColorAttachmentBit
                 | (layer ? ImageUsageFlags.TransferSrcBit : 0),
             ImageSharingMode = SharingMode.Exclusive,
-            PreTransform = caps.CurrentTransform,
+            PreTransform = ChooseTransform(caps),
             CompositeAlpha = CompositeAlphaFlagsKHR.OpaqueBitKhr,
             PresentMode = mode,
             Clipped = true,
