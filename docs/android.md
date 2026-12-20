@@ -73,6 +73,15 @@ status 1. With timestamps the Mali driver crashes (null dereference in `write_ti
 instance, inline or in a secondary; with secondaries recorded on the job threads (mode 2) the driver aborts on a double free in
 `vkDestroyCommandPool` within seconds. `AndroidGame` sets mode 0 and no timestamps.
 
+### Memory
+
+A phone's GPU shares its memory and its driver reports more than there is (9.4 GB on a phone of 5.6 GB), so the app caps what the game counts
+as video memory at a quarter of the phone's (`MEITOU_VRAM_BUDGET_MB`, `AndroidGame.MemoryArguments`), and under 8 GB adds `--no-precompile`.
+
+**Observed** on a REDMI Note 17 5G (SM4450, Adreno 613, driver 512.800.67, Vulkan 1.3, 5.6 GB, BC textures supported) before those two:
+Android ended the first start for low memory after 3.5 minutes, while the objects' pipelines were made, with the process at 2.4 GB PSS and
+0.2 GB available; the second was still loading after 3 minutes, 1.7 GB of its 2.1 GB swapped out.
+
 ### Touch
 
 `TouchGestures` turns the view's touches into the mouse's steps, which the game loop plays at each frame through the pointer's own path

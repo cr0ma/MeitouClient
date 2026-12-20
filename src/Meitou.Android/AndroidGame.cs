@@ -107,6 +107,24 @@ sealed class AndroidGame
         () => new Vector2D<int>(window.Width, window.Height));
 
     /// <summary>
+    /// Under this much memory the game's methods are compiled when first called, not all ahead (<c>--no-precompile</c>): the code of every
+    /// method is memory a phone of 6 GB does not have (docs/android.md "Memory").
+    /// </summary>
+    const long PrecompileBytes = 8L << 30;
+
+    /// <summary>
+    /// The launch arguments a phone of <paramref name="totalBytes"/> of memory adds, and the video memory the game may count on: a quarter of
+    /// the phone's, as the GPU shares it and the drivers report more than there is (9.4 GB on a 5.6 GB phone). Before the first device is made.
+    /// </summary>
+    public static string[] MemoryArguments(long totalBytes)
+    {
+        long budgetMb = Math.Max(totalBytes >> 22, 512);
+        Environment.SetEnvironmentVariable("MEITOU_VRAM_BUDGET_MB", budgetMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Console.WriteLine($"android   memory {totalBytes >> 20} MB, video memory budget {budgetMb} MB");
+        return totalBytes < PrecompileBytes ? ["--no-precompile"] : [];
+    }
+
+    /// <summary>
     /// How the commands are recorded on the Pixel 9's Mali-G715 (driver 54.3.0, docs/android.md "Drawing"): every segment inline in the frame's
     /// command buffer (<see cref="Recording.Mode"/> 0), and no GPU timestamps, which crash the driver inside a rendering instance.
     /// </summary>

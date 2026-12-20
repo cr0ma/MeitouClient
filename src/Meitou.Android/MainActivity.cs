@@ -43,6 +43,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     /// The game, when Kenshi's files are on the phone; null otherwise.
     /// </summary>
     AndroidGame? _game;
+    /// <summary>
+    /// What the phone's memory adds to <see cref="LaunchArguments"/> (<see cref="AndroidGame.MemoryArguments"/>).
+    /// </summary>
+    string[] _memoryArguments = [];
 
     /// <summary>
     /// Shows the surface view and runs the checks that need no device.
@@ -63,9 +67,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         UseWholeScreen();
         OnBackInvokedDispatcher.RegisterOnBackInvokedCallback(0, new BackGesture());
         UseDataFolder();
+        _memoryArguments = AndroidGame.MemoryArguments(TotalMemory());
         _checks.RunRuntimeChecks(LaunchArguments);
         FindGame();
-        if (_game is { DrawsToWindow: false }) _game.Start(LaunchArguments);
+        if (_game is { DrawsToWindow: false }) _game.Start([.. LaunchArguments, .. _memoryArguments]);
     }
 
     /// <summary>
@@ -85,6 +90,18 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
 
         insets.SystemBarsBehavior = (int)WindowInsetsControllerBehavior.ShowTransientBarsBySwipe;
         insets.Hide(WindowInsets.Type.SystemBars());
+    }
+
+    /// <summary>
+    /// The phone's memory in bytes; 0 when Android does not say.
+    /// </summary>
+    long TotalMemory()
+    {
+        if (GetSystemService(ActivityService) is not ActivityManager manager) return 0;
+
+        var info = new ActivityManager.MemoryInfo();
+        manager.GetMemoryInfo(info);
+        return info.TotalMem;
     }
 
     /// <summary>
@@ -120,7 +137,7 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
         _window = new AndroidWindow(surface);
         if (_game is { DrawsToWindow: true, Started: false })
         {
-            _game.Start(LaunchArguments, _window);
+            _game.Start([.. LaunchArguments, .. _memoryArguments], _window);
             return;
         }
 
