@@ -116,6 +116,11 @@ internal sealed class HudComposer : IDisposable
     readonly Title.MeitouLoadDialog _loadDialog = new();
 
     /// <summary>
+    /// The Esc menu for a phone and fingers, drawn in place of <see cref="_pauseMenu"/>'s while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    readonly Touch.TouchPauseMenu _touchPauseMenu = new();
+
+    /// <summary>
     /// The new game panel for a phone and fingers, drawn in place of <see cref="_newGameDialog"/> while <see cref="PlayerInterface.TouchUi"/>.
     /// </summary>
     readonly Title.TouchNewGamePanel _touchNewGame = new();
@@ -741,6 +746,12 @@ internal sealed class HudComposer : IDisposable
     }
 
     /// <summary>
+    /// Draws the Esc menu, or with <see cref="PlayerInterface.TouchUi"/> the touch one; true when drawn.
+    /// </summary>
+    bool DrawPauseMenu(PlayerInterface player, int width, int height, float baseScale) =>
+        player.TouchUi ? _touchPauseMenu.Draw(_canvas, player, width, height) : _pauseMenu.Draw(_canvas, player, width, height, baseScale);
+
+    /// <summary>
     /// Draws the new game dialog, or with <see cref="PlayerInterface.TouchUi"/> the touch panel; true when drawn.
     /// </summary>
     bool DrawNewGame(PlayerInterface player, int width, int height) =>
@@ -806,7 +817,7 @@ internal sealed class HudComposer : IDisposable
         bool drewDialogue = _dialogueWindow.Draw(_canvas, player, width, height, baseScale, _portraitAtlas, _portraitAtlasW, _portraitAtlasH);
         // The feedback screenshot's frame leaves the game menu and what it opens out (FeedbackPanel.HiddenInShot), as the classic screens do.
         var feedback = player.FeedbackPanel;
-        bool drewPause = !feedback.HiddenInShot("menu") && _pauseMenu.Draw(_canvas, player, width, height, baseScale);
+        bool drewPause = !feedback.HiddenInShot("menu") && DrawPauseMenu(player, width, height, baseScale);
         bool drewNewGame = !feedback.HiddenInShot("new-game") && DrawNewGame(player, width, height);
         bool drewLoad = !feedback.HiddenInShot("load") && DrawLoad(player, width, height);
         bool drewMultiplayer = _multiplayerWindow.Draw(_canvas, player, width, height);

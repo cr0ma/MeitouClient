@@ -39,6 +39,12 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale setting. 
 - The panels (orders, squad strip, the title's panels) are backed by the game's floating panel with its rusted corners
   (`Kenshi_FloatingPanelSkin`, nine-sliced with 44 unit corners; `TouchKit.Panel`).
 
+## Game menu
+
+The Esc menu (the back gesture) is `TouchPauseMenu` with `--touch-ui`: a panel 1060 units wide in the middle of the screen with the PAUSED
+stamp, RESUME across it (125 tall) and the Esc menu's own buttons two to a row under it (110 tall; an odd last one takes the row). The
+settings it opens are the PC window, as large as the screen's height allows.
+
 ## Main menu
 
 With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/Title`), in the same units and anchors:
