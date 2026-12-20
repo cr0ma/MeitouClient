@@ -417,7 +417,7 @@ sealed partial class PlayerInterface
         {
             Mode = UiMode,
             FontSizeSetting = _fontSize,
-            InterfaceScale = _interfaceScale,
+            InterfaceScale = InterfaceScale,
         };
 
         // The screens' pictures are read ahead (the overview's map is 43 MB), so that opening a screen only uploads them.

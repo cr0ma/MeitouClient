@@ -36,8 +36,7 @@ internal static class TouchPanelKit
         if (!BesideMenu(player)) MeitouDialogWidgets.DrawBackdrop(canvas, frame.Width, frame.Height);
 
         canvas.Input.RegisterOverlayHitArea(area);
-        canvas.Renderer.Rect(area, UiTokens.Rgba(20, 15, 13, 1f), canvas.Tokens.RadiusCard * canvas.Scale);
-        canvas.Plate(area, canvas.Tokens.RadiusCard, dropShadow: true);
+        TouchKit.Panel(canvas, area);
         return area;
     }
 

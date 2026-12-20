@@ -108,7 +108,7 @@ internal sealed class TouchSquadStrip
     {
         float u = canvas.Scale;
         canvas.Input.RegisterHitArea(plateR);
-        canvas.Plate(plateR);
+        TouchKit.Panel(canvas, plateR);
 
         var paperR = new UiRect(plateR.X + 9f * u, plateR.Y + 9f * u, plateR.Width - 18f * u, plateR.Height - 18f * u);
         canvas.PaperCard(paperR, dropShadow: false);

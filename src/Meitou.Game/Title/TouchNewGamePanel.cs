@@ -70,7 +70,7 @@ internal sealed class TouchNewGamePanel
         if (!open) return false;
 
         float prevScale = canvas.Scale;
-        var frame = TouchFrame.For(width, height, player.InterfaceScale);
+        var frame = TouchFrame.For(width, height, player.InterfaceSetting);
         canvas.Scale = frame.Unit;
         var area = TouchPanelKit.Plate(canvas, player, frame);
 

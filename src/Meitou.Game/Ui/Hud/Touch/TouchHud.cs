@@ -50,7 +50,7 @@ internal sealed class TouchHud
     public void Draw(KitCanvas canvas, PlayerInterface player, int width, int height, SampledTexture? portraitAtlas, int atlasW, int atlasH)
     {
         float prevScale = canvas.Scale;
-        var frame = TouchFrame.For(width, height, player.InterfaceScale);
+        var frame = TouchFrame.For(width, height, player.InterfaceSetting);
         canvas.Scale = frame.Unit;
         var portraits = new TouchPortraits(portraitAtlas, atlasW, atlasH, player.PortraitBar.MemberCellsById(), player.PortraitBar.PortraitSize);
 

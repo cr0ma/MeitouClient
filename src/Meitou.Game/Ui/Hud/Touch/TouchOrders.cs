@@ -65,7 +65,7 @@ internal sealed class TouchOrders
 
         var panelR = frame.BottomRight(Panel.X, Panel.Y, Panel.W, Panel.H);
         canvas.Input.RegisterHitArea(panelR);
-        canvas.Plate(panelR);
+        TouchKit.Panel(canvas, panelR);
         DrawStances(canvas, player, frame);
         DrawRunSpeed(canvas, player, frame);
         DrawJobs(canvas, player, frame);

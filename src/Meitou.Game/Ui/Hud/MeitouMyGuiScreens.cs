@@ -182,7 +182,7 @@ internal sealed class MeitouMyGuiScreens
             if (c.Name != FeedbackPanel.FeedbackButton || MeitouPanelHelpers.TooSmall(c)) continue;
 
             // In the touch title menu's bottom row the button is as large as its neighbours, and so is its caption.
-            if (player.TouchUi) baseScale *= 1.8f;
+            if (player.TouchUi) baseScale *= 1.8f / PlayerInterface.TouchWindowScale;
 
             float prevScale = canvas.Scale;
             canvas.Scale = baseScale;

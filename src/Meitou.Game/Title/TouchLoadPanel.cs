@@ -116,7 +116,7 @@ internal sealed class TouchLoadPanel : IDisposable
         if (screen.Length == 0) return false;
 
         float prevScale = canvas.Scale;
-        var frame = TouchFrame.For(width, height, player.InterfaceScale);
+        var frame = TouchFrame.For(width, height, player.InterfaceSetting);
         canvas.Scale = frame.Unit;
         var area = TouchPanelKit.Plate(canvas, player, frame);
         bool import = screen == "import";

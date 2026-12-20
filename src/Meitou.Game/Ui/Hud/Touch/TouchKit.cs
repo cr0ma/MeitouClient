@@ -63,6 +63,30 @@ internal static class TouchKit
     public const float LabelSize = 26f;
 
     /// <summary>
+    /// The width, in design units, of a panel's corner and edge taken from the game's floating panel skin: its rusted corners stay whole
+    /// and the edges between them stretch.
+    /// </summary>
+    const float PanelSlice = 44f;
+
+    /// <summary>
+    /// Draws a touch panel's backing over <paramref name="r"/>: the game's floating panel with its rusted corners
+    /// (<c>Kenshi_FloatingPanelSkin</c>, nine-sliced) on a shadow, or the Meitou plate while the game's atlas is not loaded.
+    /// </summary>
+    public static void Panel(KitCanvas canvas, UiRect r)
+    {
+        var atlas = canvas.Renderer.Atlas;
+        if (!atlas.HasAtlas || !atlas.PausedPanel.Valid)
+        {
+            canvas.Plate(r);
+            return;
+        }
+
+        float u = canvas.Scale;
+        canvas.Renderer.Shadow(r, 0f, 9f * u, 3f * u, canvas.Tokens.Shadow with { W = canvas.Tokens.Shadow.W * 0.65f });
+        canvas.Renderer.NineSlice(atlas.PausedPanel, r, PanelSlice * u, PanelSlice * u, 0f, Vector4.One);
+    }
+
+    /// <summary>
     /// Draws a forged button plate at <paramref name="r"/> and takes its tap and long press.
     /// </summary>
     public static TouchPress Frame(KitCanvas canvas, ulong id, UiRect r, bool selected = false, bool disabled = false)

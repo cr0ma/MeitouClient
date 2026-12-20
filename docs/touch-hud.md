@@ -7,7 +7,7 @@ project's phone mockups: the original has no touch interface. Drawn with the sha
 ## Layout
 
 Written in the units of a 2424x1080 design (a Pixel 9 held sideways), each box anchored to its nearest screen corner (`TouchFrame`): one unit
-is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins are 52 units at the sides and 50 at the top and bottom.
+is `min(height / 1080, width / 1920)` pixels times the Interface scale setting. Margins are 52 units at the sides and 50 at the top and bottom.
 
 | Where | What | Taps |
 |---|---|---|
@@ -33,6 +33,10 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins 
   2424x1080, new game in the start town, a 0.5 s command-button hold on an Escaped Servant: the menu stayed after the release, a click
   beside it closed it with no order, a click on Follow gave the order).
 - Every control registers its box as HUD area, so a touch on it gives no world order.
+- Everything else (inventory, stats, overview, trade, build, tutorial notices, message boxes, the game and settings menus) is the Meitou
+  UI's own, 1.6 times the size the Interface scale setting asks for (`PlayerInterface.TouchWindowScale`): at 100% it is drawn as at 160%.
+- The panels (orders, squad strip, the title's panels) are backed by the game's floating panel with its rusted corners
+  (`Kenshi_FloatingPanelSkin`, nine-sliced with 44 unit corners; `TouchKit.Panel`).
 
 ## Main menu
 

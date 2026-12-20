@@ -67,7 +67,7 @@ sealed class TouchTitleMenu(PlayerInterface player)
     /// <summary>
     /// This frame's touch frame.
     /// </summary>
-    TouchFrame Frame => TouchFrame.For(player.Width, player.Height, player.InterfaceScale);
+    TouchFrame Frame => TouchFrame.For(player.Width, player.Height, player.InterfaceSetting);
 
     /// <summary>
     /// The box right of the column that the touch panels (new game, load and import) fill.
