@@ -332,7 +332,10 @@ sealed class TutorialPanel(PlayerInterface player)
             return;
 
         int first = controls.Count;
-        AddTutorialLines(controls, manager.Active);
+
+        // With the touch UI the enlarged inventory windows take the screen's width, the list's place included.
+        if (!(player.TouchUi && player.InventoryWindows.AnyInventoryWindowOpen())) AddTutorialLines(controls, manager.Active);
+
         if (TutorialShown is { } shown) AddTutorialWindow(controls, manager, shown);
         if (player.TouchUi) DropBelowTouchBar(controls, first);
     }
@@ -345,7 +348,7 @@ sealed class TutorialPanel(PlayerInterface player)
     {
         if (controls.Count == first) return;
 
-        var frame = Ui.Hud.Touch.TouchFrame.For(player.Width, player.Height, player.InterfaceSetting);
+        var frame = Ui.Hud.Touch.TouchFrame.For(player.Width, player.Height, player);
         float top = (Ui.Hud.Touch.TouchTopBar.NameCardBottom + 8f) * frame.Unit;
         float drop = top - controls.Skip(first).Min(c => c.Bounds.Y);
         if (drop <= 0) return;

@@ -2208,8 +2208,7 @@ sealed partial class PlayerInterface
         // The editor stays under the game menu (the original's Esc in the editor; it has no cancel: CONFIRM closes it).
         if (CharacterEditor.EditorOpen && FaithfulScreens.OpenScreens[^1] == "editor")
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
             UpdateMenuPause();
             return true;
         }
@@ -2221,11 +2220,20 @@ sealed partial class PlayerInterface
         }
         else if (!FaithfulScreens.Escape())
         {
-            if (UiMode == UiMode.Meitou && OpenOptions is not null) OpenOptions();
-            else FaithfulScreens.Open("menu");
+            OpenGameMenu();
         }
         UpdateMenuPause();
         return true;
+    }
+
+    /// <summary>
+    /// Opens what Esc opens with nothing left to close: the Meitou UI's settings window, which carries the game menu's entries; the game
+    /// menu itself in the faithful UI and with <see cref="TouchUi"/>, whose menu is a panel of its own (<c>TouchPauseMenu</c>).
+    /// </summary>
+    void OpenGameMenu()
+    {
+        if (UiMode == UiMode.Meitou && !TouchUi && OpenOptions is not null) OpenOptions();
+        else FaithfulScreens.Open("menu");
     }
 
     /// <summary>

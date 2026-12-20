@@ -458,6 +458,7 @@ sealed class GameBoot(GameHost host, NewGameStart? start) : IDisposable
         host.Player.GreyUnavailableVerbs = host.Config.GreyUnavailableVerbs;
         host.Player.NoAnimations = host.Config.NoAnimations;
         host.Player.TouchUi = host.GameOptions.TouchUi;
+        host.Player.TouchSafeInset = host.GameOptions.TouchSafeInset;
         host.Player.FixLockpickLabel = host.Config.FixLockpickLabel;
         host.Player.FixDyingLabel = host.Config.FixDyingLabel;
         host.Player.FormationDrag = host.Config.FormationDrag;

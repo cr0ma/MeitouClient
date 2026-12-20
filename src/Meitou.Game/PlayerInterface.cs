@@ -593,6 +593,12 @@ sealed partial class PlayerInterface(ClientSession session, Func<float, float, f
     }
 
     /// <summary>
+    /// <c>--touch-safe-inset</c>: the strip in pixels at the left and at the right edge that the touch HUD and title keep free, for a
+    /// phone's camera hole; both edges, since the phone can be held either way round.
+    /// </summary>
+    public float TouchSafeInset { get; set; }
+
+    /// <summary>
     /// How much larger than the Interface scale setting asks the interface is with <see cref="TouchUi"/>, so that the windows the touch HUD
     /// opens (inventory, stats, build, trade, messages) are sized for fingers on a phone. The touch HUD and the touch title lay themselves
     /// out by <see cref="InterfaceSetting"/> instead.

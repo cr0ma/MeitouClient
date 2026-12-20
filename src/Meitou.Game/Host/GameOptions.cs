@@ -247,6 +247,11 @@ sealed class GameOptions
     /// says.
     /// </summary>
     public bool TouchUi;
+
+    /// <summary>
+    /// <c>--touch-safe-inset</c>: pixels the touch HUD keeps free at the left and right edges (a phone's camera hole).
+    /// </summary>
+    public float TouchSafeInset;
     /// <summary>
     /// The title screen for this run, over <see cref="UserConfig.MeitouMainMenu"/>: <c>--title-preview</c> on, <c>--low-end</c> off.
     /// </summary>
@@ -1348,6 +1353,9 @@ sealed class GameOptions
                 break;
             case "--touch-ui":
                 g.TouchUi = true;
+                break;
+            case "--touch-safe-inset":
+                g.TouchSafeInset = Math.Max(0f, float.Parse(Next(), CultureInfo.InvariantCulture));
                 break;
             case "--title-preview":
                 g.TitlePreview = true;

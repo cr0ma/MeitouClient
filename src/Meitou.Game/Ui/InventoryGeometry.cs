@@ -167,16 +167,15 @@ sealed class InventoryGeometry
     /// </summary>
     internal void ArrangeForTouch(Vector2 cell, Func<string, (int Width, int Height)> cells, (int Width, int Height) main)
     {
-        if (!_named.ContainsKey("main") || Root.Children.Count == 0) return;
+        if (!_named.TryGetValue("main", out var mainNode) || ParentOf(Root, mainNode) is not { } content) return;
 
-        var content = Root.Children[0];
-        float widthShare = Root.Bounds.Width > 0 ? content.Bounds.Width / Root.Bounds.Width : 1f;
         float x2 = TouchMargin + main.Width + TouchGap, x3 = x2 + 4 + TouchGap, x4 = x3 + 4 + TouchGap;
         float mainBottom = 0.3f + TouchLabel + main.Height;
         float lower = MathF.Max(mainBottom + 0.25f + TouchButton, 12.5f) + 0.3f;
         var size = new Vector2(x4 + TouchDataWidth + TouchMargin, lower + TouchLabel + 4 + TouchMargin) * cell;
 
-        Root.Resize(size.X / MathF.Max(0.5f, widthShare), size.Y);
+        // The window grows by what its content lacks, so the frame and caption keep their sizes; the content stretches with it.
+        Root.Resize(Root.Bounds.Width + size.X - content.Bounds.Width, Root.Bounds.Height + size.Y - content.Bounds.Height);
         content.Resize(size.X, size.Y);
 
         Slot("main", "InventoryMainTitle", TouchMargin, 0.3f, main, cell);
@@ -220,12 +219,27 @@ sealed class InventoryGeometry
     }
 
     /// <summary>
+    /// The node under <paramref name="from"/> that holds <paramref name="child"/>: the window's content sits under its skin's client piece.
+    /// </summary>
+    static Node? ParentOf(Node from, Node child)
+    {
+        if (from.Children.Contains(child)) return from;
+
+        foreach (var node in from.Children)
+        {
+            if (ParentOf(node, child) is { } found) return found;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Puts the data panel's box at (<paramref name="x"/>, <paramref name="y"/>) cells, the panel keeping its share of the box.
     /// </summary>
     void PutDataPanel(float x, float y, Vector2 cell)
     {
         if (!_named.TryGetValue("datapanel", out var panel)) return;
-        if (Root.Children[0].Children.FirstOrDefault(n => n.Children.Contains(panel)) is not { } box) return;
+        if (ParentOf(Root, panel) is not { } box) return;
 
         float across = TouchDataWidth * cell.X / MathF.Max(1f, box.Bounds.Width);
         float down = TouchDataHeight * cell.Y / MathF.Max(1f, box.Bounds.Height);

@@ -1265,6 +1265,7 @@ sealed class MetalGameLoop(GameHost host, Data.Gameplay.NewGameStart? start)
             GreyUnavailableVerbs = host.Config.GreyUnavailableVerbs,
             NoAnimations = host.Config.NoAnimations,
             TouchUi = host.GameOptions.TouchUi,
+            TouchSafeInset = host.GameOptions.TouchSafeInset,
             FixLockpickLabel = host.Config.FixLockpickLabel,
             FixDyingLabel = host.Config.FixDyingLabel,
             FormationDrag = host.Config.FormationDrag,

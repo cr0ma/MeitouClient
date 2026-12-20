@@ -30,7 +30,7 @@ internal sealed class TouchPauseMenu
 
         float prevScale = canvas.Scale;
         bool prevBlocked = canvas.Input.BlockedByWindow;
-        var frame = TouchFrame.For(width, height, player.InterfaceSetting);
+        var frame = TouchFrame.For(width, height, player);
         float u = canvas.Scale = frame.Unit;
         canvas.Input.BlockedByWindow = player.FaithfulScreens.IsOpen("message");
 
