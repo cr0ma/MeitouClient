@@ -27,4 +27,19 @@ is `min(height / 1080, width / 1920)` pixels times the Interface scale. Margins 
 - Squad strip: it ends 26 units before the floor column, or before the orders panel while that is open; members that do not fit are on
   further pages, stepped by a button after the portraits. An item dragged onto a portrait goes to that member (`HudComposer.SquadMemberAt`).
 - No tooltips, hotkey tips or speed tag: a finger has no hover. A long press is the touch layer's right click ([touch](android.md#touch)).
+- Target menu: the long press that opens it (the held command button) leaves it open when the finger lifts, whatever is under the
+  finger; a tap on a row gives that order, a tap anywhere else closes it (`ContextMenuWindow.TouchRelease`).
 - Every control registers its box as HUD area, so a touch on it gives no world order.
+
+## Main menu
+
+With `--touch-ui` the Meitou title's menu is `TouchTitleMenu` (`src/Meitou.Game/Title`), in the same units and anchors:
+
+- Left column, 503 wide: CONTINUE (176 tall, the newest save's name and the local time it was written under it; only while that save
+  exists), NEW GAME, LOAD GAME, MULTIPLAYER, OPTIONS (125 tall). A button is lit under the pointer and while the dialog it opens is open.
+- Bottom right row: CREDITS, FEEDBACK, EXIT (219x103). FEEDBACK is the feedback button, moved from the top right; during play the touch HUD
+  does not show it (the menu button stands there).
+- Import is in the Load dialog, as in the Meitou title.
+- The New game and Load dialogs (`MeitouNewGameDialog`, `MeitouLoadDialog`) are fitted into the area right of the column, against its right
+  edge (`MeitouDialogWidgets.Place`); other dialogs stay centred.
+- The plates are baked from Button1Skin per size and unit (`MenuArt.Plate`); the title's own buttons stay as the invisible hit targets.

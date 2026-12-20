@@ -175,17 +175,14 @@ internal sealed class MeitouNewGameDialog
         bool prevBlocked = canvas.Input.BlockedByWindow;
         float prevScale = canvas.Scale;
 
-        float s = MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
+        float centredScale = MeitouDialogWidgets.ComputeScale(viewportW, viewportH, LogicalWidth, LogicalHeight);
+        var (s, placed) = MeitouDialogWidgets.Place(player, viewportW, viewportH, LogicalWidth, LogicalHeight, centredScale);
         canvas.Scale = s;
         canvas.Input.BlockedByWindow = !isOpen || blockedByMessage;
 
         MeitouDialogWidgets.DrawBackdrop(canvas, viewportW, viewportH, 0.58f * ease);
 
-        float winW = MathF.Round(LogicalWidth * s);
-        float winH = MathF.Round(LogicalHeight * s);
-        float winX = MathF.Round((viewportW - winW) * 0.5f);
-        float winY = MathF.Round((viewportH - winH) * 0.5f + (1f - ease) * OpenSlidePx * s);
-        var winR = new UiRect(winX, winY, winW, winH);
+        var winR = placed with { Y = MathF.Round(placed.Y + (1f - ease) * OpenSlidePx * s) };
         if (isOpen) canvas.Input.RegisterOverlayHitArea(winR);
 
         canvas.Renderer.PushOpacity(ease);

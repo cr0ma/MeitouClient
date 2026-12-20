@@ -82,8 +82,23 @@ sealed class TitleMenu(PlayerInterface player)
     /// <summary>
     /// The kit's inks: main, light, title and danger (text on paper takes PaperInk).
     /// </summary>
-    static readonly Vector4 InkMain = Hex(175, 166, 139), InkLight = Hex(217, 206, 184), InkTitle = Hex(73, 38, 32),
+    internal static readonly Vector4 InkMain = Hex(175, 166, 139), InkLight = Hex(217, 206, 184), InkTitle = Hex(73, 38, 32),
         InkDanger = Hex(224, 114, 94);
+
+    /// <summary>
+    /// The ink of a lit button's caption and of a disabled one's.
+    /// </summary>
+    internal static readonly Vector4 InkLit = Hex(243, 241, 238), InkGreyed = Hex(119, 119, 119);
+
+    /// <summary>
+    /// Button1Skin in the UI atlas: the forged plate the menus' buttons are baked from.
+    /// </summary>
+    internal static readonly UiRect PlateSkin = new(612, 766, 118, 45);
+
+    /// <summary>
+    /// The menu for a phone and fingers, used while <see cref="PlayerInterface.TouchUi"/>.
+    /// </summary>
+    TouchTitleMenu Touch => field ??= new(player);
 
     /// <summary>
     /// The scale the menu's surfaces were baked at (<see cref="MenuArtReady"/>).
@@ -155,10 +170,17 @@ sealed class TitleMenu(PlayerInterface player)
     }
 
     /// <summary>
+    /// The box of the FEEDBACK button in the touch menu's bottom row.
+    /// </summary>
+    internal UiRect TouchFeedbackBox() => Touch.FeedbackBox();
+
+    /// <summary>
     /// Where each title button goes (the card first when there is a save), for the bindings and the drawing alike.
     /// </summary>
     internal Dictionary<string, UiRect> MenuLayout(bool card)
     {
+        if (player.TouchUi) return Touch.Layout(card);
+
         float s = MenuScale, x = MenuLeft * s, w = MenuWidth * s, y = player.Height - MenuBottom * s - MenuButton * s;
         var at = new Dictionary<string, UiRect>(StringComparer.Ordinal) { ["ExitButton"] = new(x, y, w, MenuButton * s) };
         y -= MenuExitGap * s;
@@ -178,20 +200,20 @@ sealed class TitleMenu(PlayerInterface player)
     /// </summary>
     internal void MeitouTitleMenu(List<UiControl> controls)
     {
+        if (player.TouchUi)
+        {
+            Touch.Decorate(controls);
+            return;
+        }
+
         if (!MenuArtReady()) return;
         float s = MenuScale;
         var art = new List<UiControl>();
-        UiControl Image(string name, UiRect at, string texture, string? rect = null, string? colour = null)
-        {
-            var p = new Dictionary<string, string> { ["ImageTexture"] = texture };
-            if (rect is not null) p["ImageRect"] = rect;
-            if (colour is not null) p["Colour"] = colour;
-            return new(name, "ImageBox", at, "", "", "", true, p, Vector4.Zero, Pickable: false);
-        }
+        UiControl Image(string name, UiRect at, string texture, string? rect = null, string? colour = null) =>
+            ArtImage(name, at, texture, rect, colour);
 
         UiControl Text(string name, UiRect at, string text, float pixels, Vector4 colour, string align = "Left VCenter") =>
-            new(name, "TextBox", at, text, "", "", true, new Dictionary<string, string> { ["TextAlign"] = align }, Vector4.Zero, colour,
-                Pickable: false, TextScale: pixels * s / 16);
+            ArtText(name, at, text, pixels * s, colour, align);
 
         UiControl Fill(string name, UiRect at, Vector4 colour) =>
             new(name, "Panel", at, "", "", "", true, new Dictionary<string, string>(), colour, Pickable: false);
@@ -297,7 +319,7 @@ sealed class TitleMenu(PlayerInterface player)
             string crop = FormattableString.Invariant($"{tight.X} {tight.Y} {tight.Width} {tight.Height}");
             string iconColour = FormattableString.Invariant($"1 1 1 {0.78f + 0.22f * hoverAmount}");
             art.Add(Image("MeitouMenuIcon" + index, new(iconX, iconY, tight.Width * fit, tight.Height * fit), "Kenshi_UI.png", crop, iconColour));
-            var ink = !c.Enabled ? Hex(119, 119, 119) : Vector4.Lerp(InkMain, isExit ? InkDanger : InkLight, hoverAmount);
+            var ink = !c.Enabled ? InkGreyed : Vector4.Lerp(InkMain, isExit ? InkDanger : InkLight, hoverAmount);
             var labelBounds = new UiRect(b.X + 40 * s, b.Y, b.Width - 48 * s, b.Height);
             art.Add(Text("MeitouMenuLabel" + index, labelBounds, UpperTr(caption), 13.5f, ink));
             controls[i] = Hollow(c);
@@ -323,7 +345,26 @@ sealed class TitleMenu(PlayerInterface player)
     /// <summary>
     /// A title button with nothing drawn: no skin, caption or background, the same bounds and action.
     /// </summary>
-    static UiControl Hollow(UiControl c) => c with { Skin = "", Caption = "", Background = Vector4.Zero };
+    internal static UiControl Hollow(UiControl c) => c with { Skin = "", Caption = "", Background = Vector4.Zero };
+
+    /// <summary>
+    /// A picture of the menu's art: <paramref name="texture"/> (its <paramref name="rect"/> crop when given) at <paramref name="at"/>, tinted
+    /// <paramref name="colour"/>; never a hit target.
+    /// </summary>
+    internal static UiControl ArtImage(string name, UiRect at, string texture, string? rect = null, string? colour = null)
+    {
+        var p = new Dictionary<string, string> { ["ImageTexture"] = texture };
+        if (rect is not null) p["ImageRect"] = rect;
+        if (colour is not null) p["Colour"] = colour;
+        return new(name, "ImageBox", at, "", "", "", true, p, Vector4.Zero, Pickable: false);
+    }
+
+    /// <summary>
+    /// A text of the menu's art, <paramref name="pixels"/> tall in <paramref name="colour"/>; never a hit target.
+    /// </summary>
+    internal static UiControl ArtText(string name, UiRect at, string text, float pixels, Vector4 colour, string align = "Left VCenter") =>
+        new(name, "TextBox", at, text, "", "", true, new Dictionary<string, string> { ["TextAlign"] = align }, Vector4.Zero, colour,
+            Pickable: false, TextScale: pixels / 16);
 
     /// <summary>
     /// The tight box of a button's icon in the atlas, cached per crop.
@@ -439,7 +480,7 @@ sealed class TitleMenu(PlayerInterface player)
         textures.SetImage(MenuPanel, MenuArt.WindowSurface(uiAtlas, (int)(224 * d), (int)(144 * d), d), srgb: false);
 
         // Button1Skin: crisp forged square-cornered plates (matching SettingsCanvas.Button).
-        var plateSkin = new UiRect(612, 766, 118, 45);
+        var plateSkin = PlateSkin;
         textures.SetImage(MenuPlate, MenuArt.Plate(uiAtlas, plateSkin, W(MenuWidth), W(MenuButton), s, 0.76f, cornerRadius: 0), srgb: false);
         textures.SetImage(MenuPlateHover, MenuArt.Plate(uiAtlas, plateSkin, W(MenuWidth), W(MenuButton), s, 0.92f, cornerRadius: 0), srgb: false);
         textures.SetImage(MenuKey, MenuArt.Chip(W(44), W(16), 2 * s, Hex(18, 12, 10, 0.85f), Hex(217, 206, 184, 0.35f)), srgb: false);

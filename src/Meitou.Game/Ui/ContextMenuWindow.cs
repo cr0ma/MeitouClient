@@ -1085,25 +1085,40 @@ sealed class ContextMenuWindow(PlayerInterface player)
     /// A mouse button let go while the menu is open (<c>FUN_1407a7f10</c>, <c>FUN_1407ac8c0</c>): a verb row under the cursor gives its order,
     /// whichever button it is (the row's release handler tests none), and the menu closes. The menu opens on the held command button and closes when
     /// that button is let go, so the right release always ends it; a left release over a row acts, elsewhere nothing (the menu stays while the
-    /// command button is held). True when the event was the menu's.
+    /// command button is held). True when the event was the menu's. With the touch HUD the menu outlives its hold (<see cref="TouchRelease"/>).
     /// </summary>
     internal bool ContextMenuRelease(MouseButton button, Vector2 p)
     {
         if (OpenMenu is null) return false;
 
         var row = player.UiVisible ? MyGuiPresentation.HitTest(player.ArrangeUi(), p.X, p.Y) : null;
+        bool liftedHold = player.TouchUi && button == MouseButton.Right;
 
-        if (row is { Action: "meitou:context" })
+        if (row is { Action: "meitou:context" } && !liftedHold)
         {
             player.InterfaceSounds.SoundForAction("context", row.Argument);
             ContextAction(row.Argument);
             return true;
         }
 
+        if (player.TouchUi) return TouchRelease(button);
+
         if (button != MouseButton.Right)
             return false;   // another button's release still ends what its press began (a drag, a window move)
 
         CloseContextMenu();
+        return true;
+    }
+
+    /// <summary>
+    /// A release beside the rows with the touch HUD (Meitou's: a finger cannot hold the command button and point at a row): the long press
+    /// that opened the menu ends and the menu stays, whatever lies under the finger; a later tap on a row gives it
+    /// (<see cref="ContextMenuRelease"/>) and a tap anywhere else closes the menu. Always the menu's event: no press began anything while it
+    /// was open (<c>PlayerInterface.LeftDown</c>).
+    /// </summary>
+    bool TouchRelease(MouseButton button)
+    {
+        if (button == MouseButton.Left) CloseContextMenu();
         return true;
     }
 
