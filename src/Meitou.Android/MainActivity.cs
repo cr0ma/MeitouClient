@@ -23,9 +23,10 @@ public sealed class MainActivity : Activity, ISurfaceHolderCallback
     internal static readonly string[] LaunchArguments = ["--low-end", "--texture-quality", "4", "--render-scale", "0.67"];
 
     /// <summary>
-    /// How long the game has to give its surface back: under Android's limit for a callback on the interface thread (5 s).
+    /// How long the game has to give its surface back. It lets go at its next frame, and a load step can hold the frame thread for several
+    /// seconds; the interface thread waits meanwhile, which Android allows an app that has left the screen (no input is due to it).
     /// </summary>
-    static readonly TimeSpan SurfaceHandBack = TimeSpan.FromSeconds(3);
+    static readonly TimeSpan SurfaceHandBack = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// The checks' results, kept across surfaces.
