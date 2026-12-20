@@ -1247,6 +1247,9 @@ sealed class InventoryWindows(PlayerInterface player)
             if (player.TradeWindows.ShownTrader.IsNone && player.FaithfulScreens.IsOpen("loot"))
                 player.InventoryLayout.PlaceWindowRow();
 
+            // Meitou's, with the touch UI: the trade's row was fitted to the screen with the bag in it.
+            if (player.TouchUi && !player.TradeWindows.ShownTrader.IsNone) player.TradeWindows.PlaceTradeWindows();
+
             return;
         }
 

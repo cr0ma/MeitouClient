@@ -162,9 +162,9 @@ sealed class InventoryGeometry
         TouchArrangeWidth = 5f, TouchBeltLabel = 4f;
 
     /// <summary>
-    /// The belt slot's left edge in cells in the touch arrangement.
+    /// The belt slot's left edge in cells in the touch arrangement, the backpack's five cells ending on it.
     /// </summary>
-    const float TouchBeltX = 16.5f;
+    const float TouchBeltX = 16f;
 
     /// <summary>
     /// The widgets the touch arrangement leaves out (the data panel's box when compact); <see cref="Bind"/> hides them.
@@ -185,7 +185,7 @@ sealed class InventoryGeometry
         float x2 = TouchMargin + main.Width + TouchGap, x3 = x2 + 4 + TouchGap, x4 = x3 + 4 + TouchGap;
         float mainBottom = 0.3f + TouchLabel + main.Height;
         float lower = MathF.Max(mainBottom + 0.25f + TouchButton, 12.5f) + 0.3f;
-        float width = compact ? TouchBeltX + 2 + TouchMargin : x4 + TouchDataWidth + TouchMargin;
+        float width = compact ? TouchBeltX + 2.25f : x4 + TouchDataWidth + TouchMargin;
         var size = new Vector2(width, lower + TouchLabel + 4 + TouchMargin) * cell;
 
         // The window grows by what its content lacks, so the frame and caption keep their sizes; the content stretches with it.
@@ -205,7 +205,7 @@ sealed class InventoryGeometry
 
         Slot("back", "lbWeapon1", TouchMargin, lower, cells("back"), cell);
         Slot("hip", "lbWeapon2", TouchMargin, lower + 2.7f, cells("hip"), cell);
-        Slot("backpack_attach", "lbBackpack", 11f, lower, cells("backpack_attach"), cell);
+        Slot("backpack_attach", "lbBackpack", TouchBeltX - 5.25f, lower, cells("backpack_attach"), cell);
         Slot("belt", null, TouchBeltX, lower, cells("belt"), cell);
         Put("lbBelt", TouchBeltX + (2 - TouchBeltLabel) * 0.5f, lower, TouchBeltLabel, TouchLabel, cell);
     }

@@ -129,24 +129,50 @@ sealed class TradeWindows(PlayerInterface player)
     /// </summary>
     internal void PlaceTradeWindows()
     {
-        var frames = player.FaithfulScreens.Arrange(player.Width, player.Height, player.ScreenRouter.BindFaithfulScreen,
-            player.ScreenRouter.AddFaithfulContent);
+        string[] row = ["bag", "inventory", "trader"];
+        if (player.TouchUi) player.InventoryLayout.FitTradeCells(() => row.Sum(id => TradeRoots().GetValueOrDefault(id).Width));
 
-        UiRect? Root(string screen) => frames.FirstOrDefault(f => f.Id == screen)?.Controls.FirstOrDefault(c => c.Type == "Window")?.Bounds;
+        var roots = TradeRoots();
+        UiRect? Root(string screen) => roots.TryGetValue(screen, out var r) ? r : null;
 
-        float margin = (int)(Math.Min(player.Width, player.Height) * 0.05f), x = margin;
+        float margin = (int)(Math.Min(player.Width, player.Height) * 0.05f), x = margin, overlap = 0;
+
+        // Meitou's, with the touch UI: the row is held on the screen (InventoryLayout.HoldRowOnScreen).
+        if (player.TouchUi)
+        {
+            var widths = row.Where(roots.ContainsKey).Select(id => roots[id].Width).ToArray();
+            (x, overlap) = player.InventoryLayout.HoldRowOnScreen(x, widths.Sum(), widths.Length);
+        }
 
         void Put(string id)
         {
-            if (!player.FaithfulScreens.IsOpen(id) || Root(id) is not { } r) return;
+            if (Root(id) is not { } r) return;
 
             player.FaithfulScreens.SetOffset(id, player.FaithfulScreens.GetOffset(id) + new Vector2(x - r.X, margin - r.Y));
-            x += r.Width;
+            x += r.Width - overlap;
         }
 
         Put("bag");
         Put("inventory");
         Put("trader");
+    }
+
+    /// <summary>
+    /// The open trade windows' bounds by screen, as laid out now.
+    /// </summary>
+    Dictionary<string, UiRect> TradeRoots()
+    {
+        var roots = new Dictionary<string, UiRect>(StringComparer.Ordinal);
+        var frames = player.FaithfulScreens.Arrange(player.Width, player.Height, player.ScreenRouter.BindFaithfulScreen,
+            player.ScreenRouter.AddFaithfulContent);
+        foreach (var f in frames)
+        {
+            if (f.Id is "bag" or "inventory" or "trader" && player.FaithfulScreens.IsOpen(f.Id)
+                && f.Controls.FirstOrDefault(c => c.Type == "Window") is { } window)
+                roots[f.Id] = window.Bounds;
+        }
+
+        return roots;
     }
 
     /// <summary>
