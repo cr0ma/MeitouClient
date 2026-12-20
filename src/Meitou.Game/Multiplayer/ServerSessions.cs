@@ -205,6 +205,7 @@ sealed class ServerSessions(GameHost host) : IServerJoin
     /// </summary>
     void Enter(ReplicaConnection connection, Meitou.Join.JoinTarget? join, PlayedJoin played)
     {
+        if (played.HostToken is null) host.Player.MultiplayerDialog.Joined(played.Request);
         host.Player.MultiplayerDialog.Close();
         host.Sound.AudioGameStarts();
         var reconnectFocus = _reconnect?.Focus;

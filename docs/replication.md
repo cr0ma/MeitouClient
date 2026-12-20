@@ -1668,7 +1668,7 @@ name, the channel tooltip and Metal have not run against a live server; the cont
   (`Multiplayer.DisclaimerAccepted`), a large message box warning that multiplayer is in development opens instead. The first time the window opens while
   the name is still the automatic `player-<user name>` (`Multiplayer.NamePrompted`, `UsesDefaultName`), a text-input prompt asks the player to choose a
   username. Then a Host page (the saves and **New game**, the port, default 27015, the players' mode, `coop` or `clans`, the
-  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept) and a Join page (an address box and the ten servers joined last), and the
+  transport, UDP by default, TCP, or Steam, and the admin password, typed as stars and not kept) and a Join page (an address box and the ten servers joined last, one going in once its seat is taken), and the
   player's name on both, which the other players see (the player's key, not the name, decides the seat: "Identity"). The choices are kept in `meitou.user.json` (`Multiplayer`). Both pages play in this process ("Same process"):
   the status line says "Connecting to <server>..." and then why a join failed; Cancel or closing the window gives the attempt up. A lobby join starts the
   connection to the Steam client first (`SteamSession.StartOnlineLate`) and resolves the lobby on the worker (`ReplicaStart.ResolveLobby`, as a cold `+connect` does).

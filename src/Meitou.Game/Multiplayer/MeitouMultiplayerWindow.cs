@@ -127,21 +127,22 @@ internal sealed class MeitouMultiplayerWindow
     }
 
     /// <summary>
-    /// A key while the window is open: a box being edited takes it (Enter or Esc ends the editing); else Esc closes the window and Enter hosts or
-    /// joins. True when taken.
+    /// A key while the window is open: a box being edited takes it (Enter or Esc ends the editing; with the touch interface Esc, the back gesture,
+    /// keeps what was typed); else Esc leaves the touch panel's Advanced options or closes the window, and Enter hosts or joins. True when taken.
     /// </summary>
     public bool HandleKey(PlayerInterface player, KitInput input, Key key)
     {
         if (Boxes.Any(b => b.Id == input.EditingId))
         {
-            if (key == Key.Escape) input.CancelEdit();
-            else if (key == Key.Enter) input.CommitEdit();
+            if (key == Key.Escape && !player.TouchUi) input.CancelEdit();
+            else if (key is Key.Enter or Key.Escape) input.CommitEdit();
             else return false;
 
             return true;
         }
 
-        if (key == Key.Escape) player.MultiplayerDialog.Close();
+        if (key == Key.Escape && _touch.Advanced) _touch.Advanced = false;
+        else if (key == Key.Escape) player.MultiplayerDialog.Close();
         else if (key == Key.Enter) player.MultiplayerDialog.Go();
         else return false;
 
