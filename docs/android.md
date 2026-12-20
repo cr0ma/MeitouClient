@@ -154,10 +154,22 @@ Each **Verified** by the Android build and the code named, or on the phone above
 - **Native packages.** Silk.NET.Shaderc.Native 2.23.0, Silk.NET.OpenAL.Soft.Native 1.23.1 and Silk.NET.SPIRV.Cross.Native 2.23.0 ship no
   `android-*` runtimes (hence the script); SQLite (`libe_sqlite3.so`) and FreeType (`libfreetype.so`) come with their packages. Shaders
   must compile on the phone: `GlslProgramCompiler` compiles GLSL built at run time, and its disk cache only skips programs already compiled.
-- **BC textures.** Where the device has no `textureCompressionBC`, `VulkanDevice.DecodesBlocks` stores BC1-BC5/BC7 textures as RGBA8
-  (`StoredFormat`, used by image and view creation) and the uploaders decode each block upload on the CPU first (`BlockDecoding`), so every
-  renderer's stored-block path works unchanged, at 4-8 times the memory of the blocks and a CPU decode per upload. The Mali-G715 has no BC
-  (above).
+- **BC textures.** Where the device has no `textureCompressionBC` but has `textureCompressionETC2` (the Mali-G715, above),
+  `VulkanDevice.RecodesBlocks` stores each BC format as the ETC2 / EAC format with the same block size (`StoredFormat`, used by image and
+  view creation), so textures take the memory they take on a PC and the size tables hold:
+
+  | BC format | stored as | bytes a block |
+  |---|---|---|
+  | BC1 | ETC2 RGB8 A1 | 8 |
+  | BC2, BC3, BC7 | ETC2 RGBA8 | 16 |
+  | BC4 | EAC R11 | 8 |
+  | BC5 | EAC RG11 | 16 |
+
+  The uploaders recode each block upload on the CPU first (`BlockDecoding.Write`, `BlockRecoding`: decoded, then `Etc2Encoder`, a block row
+  per worker for large regions), so every renderer's stored-block path works unchanged. `BlockRecodeCache` keeps the recoded blocks in
+  `etc2-blocks.bin` under the cache root, keyed by a hash of the source blocks, their format and the region's size: an upload is encoded
+  once, whatever file or mod it comes from, and `--no-load-cache` turns the file off. `Etc2Encoder` writes ETC1's two-sub-block modes only
+  (no T, H or planar blocks). With neither feature (`DecodesBlocks`) the textures are RGBA8, at 4-8 times the memory.
 - **Command line.** Thirteen places read `Environment.GetCommandLineArgs()` (e.g. `GameLoop.CreateSettingsPanel` for `--low-end`), which
   holds no game arguments in an Android app.
 - **Desktop-only code** compiles but must not run: the GLFW window (`VulkanDisplay.OpenWindow`), the console's stdin control channel
@@ -165,15 +177,6 @@ Each **Verified** by the Android build and the code named, or on the phone above
   silences (CA1416, IL3000, CA2255).
 
 ## Plan
-
-### BC textures to ASTC
-
-1. Convert on first start into a cache in the app's files folder, keyed by the file's path, size and modification time: BC1/BC2/BC3/BC7 to
-   ASTC 4x4 (`VK_FORMAT_ASTC_4x4_*_BLOCK`), BC4/BC5 to EAC R11/RG11 (`VK_FORMAT_EAC_R11*` / `RG11*`), which hold the same one- and two-channel
-   data. Encode from the decoded RGBA with Arm's astcenc (Apache-2.0) built for android-arm64, on worker threads, with a progress screen; the
-   texture loaders read the cache in place of the `.dds` and keep their mip dropping. Mods' new or changed files are converted at the next start.
-2. Add the ASTC and EAC formats to `GlConventions` and to the size tables (`WorldTextureCache.ChainBytes`); ASTC 4x4 is 16 bytes per block,
-   as BC3.
 
 ### Kenshi's files from a PC install
 

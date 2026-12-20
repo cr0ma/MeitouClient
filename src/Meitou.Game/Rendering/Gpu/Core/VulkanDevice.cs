@@ -719,16 +719,37 @@ public sealed unsafe class VulkanDevice : IDisposable
     public bool TextureCompressionBc { get; private set; }
 
     /// <summary>
-    /// Whether textures of <paramref name="format"/> are stored decoded: a BC format on a device without <see cref="TextureCompressionBc"/>
-    /// (Android's Mali and Adreno GPUs, docs/android.md "BC textures"). Such a texture is RGBA8 on the GPU, and its block uploads are decoded on
-    /// the CPU (<see cref="BlockDecoding"/>); its shaders read the same channels.
+    /// ETC2 and EAC texture compression (the core <c>textureCompressionETC2</c> feature).
     /// </summary>
-    public bool DecodesBlocks(InternalFormat format) => !TextureCompressionBc && GlConventions.BlockFormat(format) is not null;
+    public bool TextureCompressionEtc2 { get; private set; }
 
     /// <summary>
-    /// The Vulkan format textures of <paramref name="format"/> are stored in on this device (<see cref="DecodesBlocks"/>).
+    /// Whether textures of <paramref name="format"/> are stored as ETC2 / EAC blocks: a BC format on a device without
+    /// <see cref="TextureCompressionBc"/> that has <see cref="TextureCompressionEtc2"/> (Android's Mali GPUs, docs/android.md "BC textures").
+    /// Such a texture takes the memory of its BC blocks, and its block uploads are recoded on the CPU (<see cref="BlockRecoding"/>); its
+    /// shaders read the same channels.
     /// </summary>
-    public Format StoredFormat(InternalFormat format) => DecodesBlocks(format) ? Format.R8G8B8A8Unorm : GlConventions.VkFormat(format);
+    public bool RecodesBlocks(InternalFormat format) =>
+        !TextureCompressionBc && TextureCompressionEtc2 && GlConventions.BlockFormat(format) is not null;
+
+    /// <summary>
+    /// Whether textures of <paramref name="format"/> are stored decoded: a BC format on a device with neither <see cref="TextureCompressionBc"/>
+    /// nor <see cref="TextureCompressionEtc2"/>. Such a texture is RGBA8 on the GPU, and its block uploads are decoded on the CPU
+    /// (<see cref="BlockDecoding"/>); its shaders read the same channels.
+    /// </summary>
+    public bool DecodesBlocks(InternalFormat format) =>
+        !TextureCompressionBc && !TextureCompressionEtc2 && GlConventions.BlockFormat(format) is not null;
+
+    /// <summary>
+    /// The Vulkan format textures of <paramref name="format"/> are stored in on this device (<see cref="RecodesBlocks"/>,
+    /// <see cref="DecodesBlocks"/>).
+    /// </summary>
+    public Format StoredFormat(InternalFormat format)
+    {
+        if (RecodesBlocks(format)) return GlConventions.Etc2Format(format);
+
+        return DecodesBlocks(format) ? Format.R8G8B8A8Unorm : GlConventions.VkFormat(format);
+    }
     /// <summary>
     /// Per-attachment blend state (the core <c>independentBlend</c> feature).
     /// </summary>
@@ -912,7 +933,7 @@ public sealed unsafe class VulkanDevice : IDisposable
         sb.AppendLine($"extendedDynamicState2={HasExtendedDynamicState2} (logicOp={HasExtendedDynamicState2LogicOp}, " +
             $"patchControlPoints={HasExtendedDynamicState2PatchControlPoints})");
         sb.AppendLine($"fillModeNonSolid={FillModeNonSolid} depthClamp={DepthClamp} samplerAnisotropy={SamplerAnisotropy} " +
-            $"tessellationShader={HasTessellation} textureCompressionBC={TextureCompressionBc} independentBlend={IndependentBlend} " +
+            $"tessellationShader={HasTessellation} textureCompressionBC={TextureCompressionBc} textureCompressionETC2={TextureCompressionEtc2} independentBlend={IndependentBlend} " +
             $"imageCubeArray={ImageCubeArray}");
         sb.AppendLine($"bindless={HasBindless} multiDrawIndirect={MultiDrawIndirect} drawIndirectFirstInstance={DrawIndirectFirstInstance} " +
             $"drawIndirectCount={DrawIndirectCount} shaderDrawParameters={ShaderDrawParameters}");
@@ -1682,6 +1703,7 @@ public sealed unsafe class VulkanDevice : IDisposable
         HasFragmentStoresAndAtomics = core.FragmentStoresAndAtomics;
         HasGeometryShader = core.GeometryShader;
         TextureCompressionBc = core.TextureCompressionBC;
+        TextureCompressionEtc2 = core.TextureCompressionEtc2;
         IndependentBlend = core.IndependentBlend;
         ImageCubeArray = core.ImageCubeArray;
         HasPushDescriptor = extPush;
@@ -1871,6 +1893,7 @@ public sealed unsafe class VulkanDevice : IDisposable
         FragmentStoresAndAtomics = HasFragmentStoresAndAtomics,
         GeometryShader = HasGeometryShader,
         TextureCompressionBC = TextureCompressionBc,
+        TextureCompressionEtc2 = TextureCompressionEtc2,
         IndependentBlend = IndependentBlend,
         ImageCubeArray = ImageCubeArray,
         ShaderStorageImageReadWithoutFormat = core.ShaderStorageImageReadWithoutFormat,

@@ -76,6 +76,31 @@ public static class GlConventions
     };
 
     /// <summary>
+    /// The ETC2 / EAC layout with the block size and channels of a block-compressed GL internal format, or null for any other: BC1 as RGB
+    /// with one-bit alpha, BC4 and BC5 as R11 and RG11, the rest as RGBA.
+    /// </summary>
+    public static Etc2Layout? Etc2Layout(InternalFormat f) => BlockFormat(f) switch
+    {
+        null => null,
+        DdsFormat.Bc1 => Data.Textures.Etc2Layout.RgbA1,
+        DdsFormat.Bc4 => Data.Textures.Etc2Layout.R11,
+        DdsFormat.Bc5 => Data.Textures.Etc2Layout.Rg11,
+        _ => Data.Textures.Etc2Layout.Rgba8,
+    };
+
+    /// <summary>
+    /// The Vulkan format of <see cref="Etc2Layout(InternalFormat)"/> for a block-compressed GL internal format.
+    /// </summary>
+    public static Format Etc2Format(InternalFormat f) => Etc2Layout(f) switch
+    {
+        Data.Textures.Etc2Layout.RgbA1 => Format.Etc2R8G8B8A1UnormBlock,
+        Data.Textures.Etc2Layout.Rgba8 => Format.Etc2R8G8B8A8UnormBlock,
+        Data.Textures.Etc2Layout.R11 => Format.EacR11UnormBlock,
+        Data.Textures.Etc2Layout.Rg11 => Format.EacR11G11UnormBlock,
+        _ => throw new NotSupportedException($"texture format {f}"),
+    };
+
+    /// <summary>
     /// The Vulkan format of a GL internal format, or <c>Undefined</c> for none (an attachment that is not there).
     /// </summary>
     public static Format VkFormatOrUndefined(InternalFormat f) => f == InternalFormat.None ? Format.Undefined : VkFormat(f);
